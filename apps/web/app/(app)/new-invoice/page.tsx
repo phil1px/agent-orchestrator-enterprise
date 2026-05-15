@@ -42,8 +42,8 @@ const TEMPLATES: Template[] = [
     vendor_w9_on_file: true,
     raw_text:
       "INVOICE BWF-1244\n" +
-      "Beacon Welding & Fabrication — Meridian Structural Consultants\n" +
-      "Project BLDG-2025-1099 — Civic Plaza Phase II\n" +
+      "Beacon Welding & Fabrication - Meridian Structural Consultants\n" +
+      "Project BLDG-2025-1099 - Civic Plaza Phase II\n" +
       "\n" +
       "  - Steel fabrication, shop labor      $2,800.00\n" +
       "  - Field welding, 1 crew x 2 days     $1,600.00\n" +
@@ -58,13 +58,13 @@ const TEMPLATES: Template[] = [
     amount_dollars: "2150.00",
     vendor_w9_on_file: false,
     raw_text:
-      "Polaris Drafting LLC — Invoice #PD-0089\n" +
+      "Polaris Drafting LLC - Invoice #PD-0089\n" +
       "Client: Meridian Structural Consultants\n" +
       "Project: BLDG-2025-1142\n" +
       "\n" +
       "Foundation detail drawings, 12 sheets       $2,150.00\n" +
       "                                Total      $2,150.00\n" +
-      "Note: New vendor — W-9 has not yet been provided.\n" +
+      "Note: New vendor - W-9 has not yet been provided.\n" +
       "Please remit upon receipt.",
   },
 ];

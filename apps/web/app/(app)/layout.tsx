@@ -7,7 +7,7 @@ const SESSION_COOKIE = "session";
 
 // Server-side auth gate. Reads the demo session cookie set by /login; missing
 // or empty → redirect to /login. Single source of truth for "is the user
-// signed in?" — every page under (app) is automatically gated.
+// signed in?" - every page under (app) is automatically gated.
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies();
   const session = cookieStore.get(SESSION_COOKIE)?.value;

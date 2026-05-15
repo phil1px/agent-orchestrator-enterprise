@@ -1,9 +1,9 @@
-"""Shared memory access — wraps the PaymentHistory table behind a simple lookup
+"""Shared memory access - wraps the PaymentHistory table behind a simple lookup
 helper so the Finance agent can cite prior facts about a vendor.
 
 In production this is where you'd add semantic retrieval over a vector store
 (Pinecone/Weaviate). For the demo SQLite + a deterministic aggregation is
-plenty — the goal is to *show* the pattern, not to over-engineer it.
+plenty - the goal is to *show* the pattern, not to over-engineer it.
 """
 from __future__ import annotations
 

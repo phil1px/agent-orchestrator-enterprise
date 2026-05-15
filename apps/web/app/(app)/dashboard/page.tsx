@@ -95,7 +95,7 @@ export default function DashboardPage() {
       <header className="border-b border-zinc-800 px-6 py-4">
         <h1 className="text-base font-semibold text-zinc-100">Dashboard</h1>
         <p className="text-[11px] text-zinc-500">
-          Live operational metrics — refreshes every {POLL_MS / 1000}s
+          Live operational metrics - refreshes every {POLL_MS / 1000}s
         </p>
       </header>
 
@@ -130,7 +130,7 @@ export default function DashboardPage() {
                   hint={
                     m.tasks_today > 0
                       ? `${Math.round((m.auto_approved_today / m.tasks_today) * 100)}% of today`
-                      : "—"
+                      : "-"
                   }
                   accent="bg-emerald-600/30 text-emerald-200 ring-1 ring-emerald-500/40"
                 />
@@ -222,7 +222,7 @@ export default function DashboardPage() {
                   <ul className="divide-y divide-zinc-800">
                     {m.recent_activity.map((r) => {
                       const isMemory =
-                        // crude flag — ‘Memory’ pill happens when the audit had a memory_lookup
+                        // crude flag - ‘Memory’ pill happens when the audit had a memory_lookup
                         // but recent_activity doesn’t carry payload, so infer from the action.
                         r.action === "draft_payment_instruction" ||
                         r.action === "commit_edited_payment";

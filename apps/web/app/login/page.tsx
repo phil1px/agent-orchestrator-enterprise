@@ -49,7 +49,7 @@ export default function LoginPage() {
 
         <h2 className="mb-1 text-sm font-semibold text-zinc-100">Sign in</h2>
         <p className="mb-4 text-[12px] text-zinc-500">
-          Use the demo credentials below — no account creation needed.
+          Use the demo credentials below - no account creation needed.
         </p>
 
         <form onSubmit={onSubmit} className="space-y-3">

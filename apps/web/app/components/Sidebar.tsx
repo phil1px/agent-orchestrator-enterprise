@@ -167,7 +167,7 @@ export default function Sidebar() {
               try {
                 await api.logout();
               } catch {
-                /* ignore — we still want to clear the local session */
+                /* ignore - we still want to clear the local session */
               }
               // Expire the cookie immediately and bounce to /login
               document.cookie = "session=; path=/; max-age=0; samesite=lax";

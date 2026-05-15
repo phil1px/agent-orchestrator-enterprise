@@ -83,7 +83,7 @@ class LoginRequest(BaseModel):
 
 # ---------- demo auth ----------
 # Hardcoded single-user demo gate. Production would swap this for JWTs over a
-# real users table — but for the proposal demo, a single approver is enough
+# real users table - but for the proposal demo, a single approver is enough
 # and keeps the auth surface ~10 lines.
 
 DEMO_EMAIL = "demo@meridian.com"
@@ -178,7 +178,7 @@ AGENT_DIRECTORY: list[dict[str, str]] = [
     {
         "actor": Actor.INTAKE_AGENT.value,
         "name": "Intake Agent",
-        "role": "Extracts structured invoice data — line items, totals, vendor, project — from raw text.",
+        "role": "Extracts structured invoice data - line items, totals, vendor, project - from raw text.",
         "model": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile") + " via Groq",
         "tools": "with_structured_output(IntakeResult)",
     },
@@ -203,7 +203,7 @@ AGENT_DIRECTORY: list[dict[str, str]] = [
 
 # The actual rules live in agents/compliance.py (deterministic). This block
 # describes them in plain English so the UI can present the SAME rules the
-# Compliance Agent enforces — and the audit log shows when each one fired.
+# Compliance Agent enforces - and the audit log shows when each one fired.
 POLICIES: list[dict[str, Any]] = [
     {
         "policy": "VENDOR_ONBOARDING",
@@ -285,7 +285,7 @@ def list_agents():
                 "count_today": sum(1 for a in actor_audits if a.timestamp >= today),
                 "total_actions": len(actor_audits),
                 "last_active_at": last.isoformat() if last else None,
-                "status": "online",  # always — the agent is just code, no daemon
+                "status": "online",  # always - the agent is just code, no daemon
             }
         )
     return out
@@ -303,7 +303,7 @@ def _today_utc_start() -> datetime:
 def metrics():
     """Aggregate KPIs + per-agent stats + recent activity for the dashboard.
 
-    All counts are 'today' (since UTC midnight). totals are lifetime — that
+    All counts are 'today' (since UTC midnight). totals are lifetime - that
     feels right for $ processed because the demo session is short.
     """
     today = _today_utc_start()
@@ -371,7 +371,7 @@ def metrics():
             }
         )
 
-    # Recent activity — newest first, joined to invoice for vendor context
+    # Recent activity - newest first, joined to invoice for vendor context
     recent_activity: list[dict[str, Any]] = []
     for a in all_audits[:10]:
         task = next((t for t in all_tasks if t.id == a.task_id), None)
@@ -436,7 +436,7 @@ def _run_graph(initial_state: dict[str, Any], task_id: int) -> None:
     config = {"configurable": {"thread_id": str(task_id)}}
     try:
         graph.invoke(initial_state, config=config)
-    except Exception as e:  # noqa: BLE001 — surface errors but don't crash the worker
+    except Exception as e:  # noqa: BLE001 - surface errors but don't crash the worker
         print(f"[graph error task={task_id}] {e}")
 
 
@@ -493,7 +493,7 @@ def _finalize_orphan_task(task_id: int, resume_value: dict[str, Any]) -> None:
                 reasoning=(
                     "Workflow state was lost during a server restart. The human's "
                     "decision was recorded directly without re-running Finance. In "
-                    "production this would not happen — checkpoints would persist."
+                    "production this would not happen - checkpoints would persist."
                 ),
                 payload={},
             )
@@ -527,7 +527,7 @@ def start_workflow(invoice_id: int, background_tasks: BackgroundTasks):
 
     # Reset any leftover stream buffer from a prior run on this task_id
     streaming.clear(task_id)
-    # Run the graph in the background — return the task immediately so the
+    # Run the graph in the background - return the task immediately so the
     # frontend can open the SSE stream and watch tokens land in real time.
     background_tasks.add_task(_run_graph, initial_state, task_id)
 
@@ -601,7 +601,7 @@ def _filter_audit_rows(
             try:
                 stmt = stmt.where(AuditEntry.actor == Actor(actor))
             except ValueError:
-                # Unknown actor — return empty rather than 400 so the UI's
+                # Unknown actor - return empty rather than 400 so the UI's
                 # dropdown can't accidentally crash the page.
                 return []
         if limit:
@@ -629,7 +629,7 @@ def _vendor_rollup(
     last_paid = max((p.paid_at for p in pay_for_vendor), default=None)
     return {
         "vendor": vendor,
-        # W-9 status comes from the latest invoice we have for them — the demo
+        # W-9 status comes from the latest invoice we have for them - the demo
         # only has one invoice per vendor today, but this generalises.
         "w9_on_file": (inv_for_vendor[-1].vendor_w9_on_file if inv_for_vendor else True),
         "payment_count": len(pay_for_vendor),
@@ -758,17 +758,17 @@ def audit_log_csv(actor: Optional[str] = None, q: Optional[str] = None):
 async def stream_task(task_id: int):
     """SSE: emit `token`, `audit`, `task`, and `done` events as the workflow runs.
 
-    `token`  — each chunk pushed by the StreamCapture callback while an LLM is
+    `token`  - each chunk pushed by the StreamCapture callback while an LLM is
                actively generating the agent's narrative pass.
-    `audit`  — a finalized audit row (after the structured-output call lands).
-    `task`   — task-level status / current_node changes.
-    `done`   — workflow reached the DONE node (or paused for human approval).
+    `audit`  - a finalized audit row (after the structured-output call lands).
+    `task`   - task-level status / current_node changes.
+    `done`   - workflow reached the DONE node (or paused for human approval).
 
     The frontend uses tokens for the live "typing" bubble and treats the
     matching audit entry as the canonical record once it arrives.
     """
 
-    POLL_S = 0.1  # 10 Hz — fast enough to feel like real-time typing
+    POLL_S = 0.1  # 10 Hz - fast enough to feel like real-time typing
 
     async def event_gen():
         last_audit_id = -1

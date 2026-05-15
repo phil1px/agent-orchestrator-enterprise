@@ -17,8 +17,8 @@ Do not exceed the approved amount. Do not invent payment terms.
 
 You will be given the vendor's PAYMENT HISTORY (past amounts paid, anomalies,
 how long they've been a vendor). Cite ONE specific fact from this history in
-your `summary` — e.g. "Vendor has 4 prior clean payments averaging $1,310"
-or "New vendor, no payment history on file" — so the approver can see how this
+your `summary` - e.g. "Vendor has 4 prior clean payments averaging $1,310"
+or "New vendor, no payment history on file" - so the approver can see how this
 invoice compares to baseline.
 """
 
@@ -70,7 +70,7 @@ def draft(
         f"Anomalies in history: {history['anomaly_count']}. "
         f"Last paid: {history['last_paid_at'] or 'never'}."
         if not history["is_new_vendor"]
-        else "PAYMENT HISTORY: New vendor — no prior payments on file."
+        else "PAYMENT HISTORY: New vendor - no prior payments on file."
     )
 
     if stream_callbacks:
@@ -119,9 +119,9 @@ def run(
 ) -> dict[str, Any]:
     """Produce the final payment for the audit log. If a `proposed` payment was
     pre-drafted (by enter_review_node), reuse it instead of calling the LLM
-    again — keeps human edits coherent with what they actually saw on screen.
+    again - keeps human edits coherent with what they actually saw on screen.
     """
-    # Truthy check (not `is not None`) — LangGraph's Annotated[dict] reducer
+    # Truthy check (not `is not None`) - LangGraph's Annotated[dict] reducer
     # initialises absent fields to {}, so the auto-approve path passes
     # `proposed={}`. Treat empty as "no draft yet" and call the LLM.
     payment = (

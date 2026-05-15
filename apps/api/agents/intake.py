@@ -21,7 +21,7 @@ For totals, distinguish between two values:
   - stated_total_cents: the total printed on the invoice document itself
     (whatever string follows "Total", "Total Due", "Amount Due", etc.).
 
-These can differ — e.g. when the vendor "padded" the total above the sum of
+These can differ - e.g. when the vendor "padded" the total above the sum of
 items. Report both honestly; downstream policy will compare them.
 """
 
@@ -52,7 +52,7 @@ NARRATIVE_PROMPT = """Briefly narrate (2-4 short sentences) what you're about
 to do as you read this invoice: identify the vendor and project, scan the line
 items, and check whether the printed total matches the math. Speak in first
 person ("I see…", "I'm checking…"). Do not output JSON. Do not produce a final
-verdict — that comes from the structured pass that follows."""
+verdict - that comes from the structured pass that follows."""
 
 
 def run(
@@ -87,7 +87,7 @@ def run(
     ]
     if mismatch > 100:
         summary_parts.append(
-            f"NOTE: stated total differs from the sum of items by ${mismatch/100:,.2f} — flagging for downstream review."
+            f"NOTE: stated total differs from the sum of items by ${mismatch/100:,.2f} - flagging for downstream review."
         )
     if result.extraction_notes:
         summary_parts.append(f"Notes: {result.extraction_notes}")

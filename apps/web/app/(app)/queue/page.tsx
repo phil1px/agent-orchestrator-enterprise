@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 
-// Skip SSR entirely so the initial HTML is empty — that way browser extensions
+// Skip SSR entirely so the initial HTML is empty - that way browser extensions
 // (Dark Reader, Grammarly, etc.) can't introduce hydration mismatches by
 // modifying the DOM before React hydrates.
 import {
@@ -39,10 +39,10 @@ export default function DashboardPage() {
 
   const lastTaskIdsRef = useRef<Set<number>>(new Set());
   // Track which awaiting tasks the user has already dismissed without deciding
-  // — so we don't keep re-opening the modal on every poll / re-render.
+  // - so we don't keep re-opening the modal on every poll / re-render.
   const [dismissedTaskIds, setDismissedTaskIds] = useState<Set<number>>(new Set());
 
-  // Live streaming state — the agent currently typing and the accumulated text
+  // Live streaming state - the agent currently typing and the accumulated text
   // since the last bubble was finalized into an audit entry.
   const [liveActor, setLiveActor] = useState<Actor | null>(null);
   const [liveText, setLiveText] = useState<string>("");
@@ -71,7 +71,7 @@ export default function DashboardPage() {
       }
       lastTaskIdsRef.current = currentIds;
     } catch {
-      // Don't toast — polling failures would spam. Sidebar's "API offline"
+      // Don't toast - polling failures would spam. Sidebar's "API offline"
       // indicator already covers it.
       setHealthy(false);
     }
@@ -101,7 +101,7 @@ export default function DashboardPage() {
     setLiveText("");
     const close = streamTask(id, {
       onActive: (actor) => {
-        // New actor took over — flush prior buffer.
+        // New actor took over - flush prior buffer.
         if (actor !== null) {
           setLiveActor(actor);
           setLiveText("");
@@ -112,7 +112,7 @@ export default function DashboardPage() {
         setLiveText((prev) => prev + chunk.chunk);
       },
       onAudit: () => {
-        // The matching audit entry will arrive via the next refresh() — clear
+        // The matching audit entry will arrive via the next refresh() - clear
         // the streaming bubble so we don't double-render the same reasoning.
         setLiveActor(null);
         setLiveText("");
@@ -224,12 +224,12 @@ export default function DashboardPage() {
 
   return (
     <main className="flex h-full flex-col">
-      {/* Page header — sidebar handles brand, this is the page identity */}
+      {/* Page header - sidebar handles brand, this is the page identity */}
       <header className="flex shrink-0 items-center justify-between border-b border-zinc-800 bg-zinc-950 px-6 py-3">
         <div>
           <h1 className="text-base font-semibold text-zinc-100">Queue</h1>
           <p className="text-[11px] text-zinc-500">
-            Live workflow view — agents collaborating on subcontractor invoices
+            Live workflow view - agents collaborating on subcontractor invoices
           </p>
         </div>
         <div className="flex items-center gap-3 text-xs">

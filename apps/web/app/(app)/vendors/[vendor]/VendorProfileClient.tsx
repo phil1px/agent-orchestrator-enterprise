@@ -105,7 +105,7 @@ export default function VendorProfileClient({ vendor }: Props) {
                 value={
                   profile.payment_count > 0
                     ? cents(Math.round(profile.total_paid_cents / profile.payment_count))
-                    : "—"
+                    : "-"
                 }
                 mono
               />
@@ -155,7 +155,7 @@ export default function VendorProfileClient({ vendor }: Props) {
                             {cents(p.amount_cents)}
                           </td>
                           <td className="px-4 py-2.5 text-[12.5px] text-zinc-400">
-                            {p.note ?? "—"}
+                            {p.note ?? "-"}
                           </td>
                           <td className="px-4 py-2.5">
                             {p.was_anomaly && (

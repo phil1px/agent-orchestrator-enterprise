@@ -1,7 +1,7 @@
 """Provider-agnostic LLM factory.
 
 The whole point: every agent imports `get_llm()` from here. To swap to Claude or
-GPT-4 in production, change this one function — no agent code changes.
+GPT-4 in production, change this one function - no agent code changes.
 """
 import os
 from typing import Any, Callable
@@ -27,7 +27,7 @@ def get_streaming_llm(
     callbacks: list[BaseCallbackHandler], temperature: float = 0.2
 ) -> BaseChatModel:
     """LLM configured for token-by-token streaming. Used for the agents'
-    narrative pass — a short prose explanation of what they're about to do —
+    narrative pass - a short prose explanation of what they're about to do -
     which gets routed to the UI in real time. The structured pass still uses
     the non-streaming `get_llm()`."""
     return ChatGroq(

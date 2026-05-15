@@ -43,7 +43,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       idRef.current += 1;
       const id = idRef.current;
       setItems((prev) => {
-        // Cap visible stack — drop oldest if at limit
+        // Cap visible stack - drop oldest if at limit
         const next = [...prev, { id, kind, message }];
         return next.length > MAX_VISIBLE ? next.slice(next.length - MAX_VISIBLE) : next;
       });

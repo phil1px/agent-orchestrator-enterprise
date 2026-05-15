@@ -59,7 +59,7 @@ export default function AgentsPage() {
       <header className="border-b border-zinc-800 px-6 py-4">
         <h1 className="text-base font-semibold text-zinc-100">Agents</h1>
         <p className="text-[11px] text-zinc-500">
-          Specialist agents collaborating in the workflow — each is a single Python file
+          Specialist agents collaborating in the workflow - each is a single Python file
         </p>
       </header>
 
@@ -143,7 +143,7 @@ export default function AgentsPage() {
                 exposing a <code className="rounded bg-zinc-900 px-1 py-0.5 font-mono text-[11.5px] text-zinc-200">run()</code> function and a{" "}
                 <code className="rounded bg-zinc-900 px-1 py-0.5 font-mono text-[11.5px] text-zinc-200">with_structured_output()</code> schema. Wire it as a node in{" "}
                 <code className="rounded bg-zinc-900 px-1 py-0.5 font-mono text-[11.5px] text-zinc-200">orchestrator.py</code>{" "}
-                — the audit log, streaming, and approval gate work for free.
+                - the audit log, streaming, and approval gate work for free.
               </p>
             </div>
           </div>

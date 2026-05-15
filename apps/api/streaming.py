@@ -30,7 +30,7 @@ _lock = Lock()
 class StreamCapture(BaseCallbackHandler):
     """Routes the LLM's streamed tokens into the per-task buffer.
 
-    One instance per LLM call — built fresh by the orchestrator before each
+    One instance per LLM call - built fresh by the orchestrator before each
     agent runs and torn down after. This way each chunk knows which actor +
     node it belongs to without having to inspect callstack or LangGraph state.
     """

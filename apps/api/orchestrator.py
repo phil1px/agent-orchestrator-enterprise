@@ -159,7 +159,7 @@ def enter_review_node(state: WorkflowState) -> WorkflowState:
     )
 
     # Pre-draft the payment so the human can review and edit it in the modal
-    # before approving. The same draft is reused by finance_node — we don't
+    # before approving. The same draft is reused by finance_node - we don't
     # call the LLM twice. Stream the narrative so the user sees Finance
     # "thinking" before the modal opens.
     capture = StreamCapture(task_id, actor="finance_agent", node="human_review")
@@ -171,7 +171,7 @@ def enter_review_node(state: WorkflowState) -> WorkflowState:
     )
     # Keep the memory_lookup on the LangGraph state so finance_node can also
     # surface it later, but strip it from the payment we patch into task.state
-    # — that one's read by the approval modal and shouldn't show internals.
+    # - that one's read by the approval modal and shouldn't show internals.
     memory_lookup = proposed_with_memory.get("_memory_lookup")
     proposed_clean = {k: v for k, v in proposed_with_memory.items() if not k.startswith("_")}
     _patch_task_state(task_id, {"proposed_payment": proposed_clean})
@@ -198,7 +198,7 @@ def enter_review_node(state: WorkflowState) -> WorkflowState:
 
 
 def wait_for_decision_node(state: WorkflowState) -> WorkflowState:
-    """Pause for the human. Re-runs entirely on resume — kept side-effect-free
+    """Pause for the human. Re-runs entirely on resume - kept side-effect-free
     so re-execution is harmless. Just returns the decision into state."""
     decision: dict[str, Any] = interrupt(
         {
@@ -234,8 +234,8 @@ def finance_node(state: WorkflowState) -> WorkflowState:
 
     # Only stream the narrative when we're actually drafting fresh (auto-approve
     # path). When `proposed` is present, the user already watched it stream in
-    # enter_review_node — re-streaming would feel duplicated.
-    # Truthy check — see note in finance.run(): LangGraph initialises
+    # enter_review_node - re-streaming would feel duplicated.
+    # Truthy check - see note in finance.run(): LangGraph initialises
     # Annotated[dict] state fields to {} so we can't rely on `is None`.
     capture = (
         [StreamCapture(task_id, actor="finance_agent", node="finance")]

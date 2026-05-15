@@ -314,7 +314,7 @@ export interface Metrics {
 // ---------- formatting helpers ----------
 
 export const cents = (n: number | null | undefined) =>
-  n == null ? "—" : `$${(n / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  n == null ? "-" : `$${(n / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const STATUS_STYLES: Record<InvoiceStatus, { label: string; cls: string }> = {
   pending:           { label: "Pending",            cls: "bg-zinc-700 text-zinc-200" },

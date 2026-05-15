@@ -34,7 +34,7 @@ export default function ApprovalModal({ task, onSubmit, onClose }: Props) {
   // Pre-drafted payment from enter_review_node, surfaced via task.state
   const proposed = (task.state?.proposed_payment ?? {}) as ProposedPayment;
 
-  // Editable form state — initialised from the proposed draft, kept in sync
+  // Editable form state - initialised from the proposed draft, kept in sync
   // when the task or its proposed_payment changes (e.g. on re-runs)
   const [amountDollars, setAmountDollars] = useState<string>("");
   const [dueDate, setDueDate] = useState<string>("");
@@ -124,12 +124,12 @@ export default function ApprovalModal({ task, onSubmit, onClose }: Props) {
             </div>
           </section>
 
-          {/* Proposed payment — editable */}
+          {/* Proposed payment - editable */}
           {proposed.amount_cents !== undefined && (
             <section>
               <div className="mb-2 flex items-center justify-between">
                 <h4 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                  Proposed payment (drafted by Finance agent — edit if needed)
+                  Proposed payment (drafted by Finance agent - edit if needed)
                 </h4>
               </div>
               <div className="rounded border border-zinc-800 bg-zinc-900/40 p-3 space-y-3">

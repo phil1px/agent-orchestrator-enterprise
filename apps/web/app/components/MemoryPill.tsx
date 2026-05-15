@@ -18,7 +18,7 @@ export default function MemoryPill({ memory, compact = false }: Props) {
     return (
       <span className="inline-flex items-center gap-1 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10.5px] font-medium text-amber-200 ring-1 ring-amber-500/40">
         <Brain className="h-3 w-3" />
-        Memory: new vendor — no history
+        Memory: new vendor - no history
       </span>
     );
   }

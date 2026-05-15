@@ -155,7 +155,7 @@ export default function PoliciesPage() {
                   &ldquo;Block any invoice from a vendor we haven&rsquo;t paid in the last 18 months&rdquo;
                 </em>{" "}
                 and have an LLM parse it into a structured trigger the Compliance Agent picks up
-                automatically — no engineer required.
+                automatically - no engineer required.
               </p>
             </div>
           </div>

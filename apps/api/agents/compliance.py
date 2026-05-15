@@ -1,6 +1,6 @@
 """Compliance agent: apply policy rules and decide if human review is required.
 
-Rules are deterministic (Python) — the LLM only writes the human-readable
+Rules are deterministic (Python) - the LLM only writes the human-readable
 justification. This is the right division of labor: policy must be auditable and
 testable, narrative must be readable.
 """
@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from agents.llm import get_llm, get_streaming_llm
 
 PE_SIGNOFF_THRESHOLD_CENTS = 500_000  # $5,000
-SUBTOTAL_MISMATCH_TOLERANCE_CENTS = 100  # $1.00 — anything beyond this is a real discrepancy
+SUBTOTAL_MISMATCH_TOLERANCE_CENTS = 100  # $1.00 - anything beyond this is a real discrepancy
 
 SYSTEM_PROMPT = """You are a Compliance Agent for a US building-industry consulting firm.
 You will be given:

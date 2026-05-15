@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Agent Orchestrator — Enterprise Demo",
+  title: "Agent Orchestrator - Enterprise Demo",
   description: "Multi-agent invoice workflow with human-in-the-loop approval",
 };
 
