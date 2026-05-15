@@ -107,7 +107,7 @@ A **+ New Invoice** page lets you submit your own invoice or pick one of three q
 | `/vendors` | Vendor directory + per-vendor profile (payment history, anomaly tracking, recent invoices) |
 | `/agents` | Per-agent role / model / live action counts; extensibility note for adding a fourth agent |
 | `/policies` | Active compliance rules with hit counts and last-triggered timestamps from the audit log |
-| `/settings` | Stub for future workspace preferences |
+| `/settings` | Empty placeholder |
 
 ---
 
@@ -151,7 +151,18 @@ See [apps/api/README.md](apps/api/README.md) for backend details.
 
 ```
 apps/
-  api/    FastAPI backend, agents, LangGraph orchestrator, SQLite, streaming buffer
-  web/    Next.js 16 dashboard, 8 pages under (app)/, login outside the auth gate
-docs/     (TBD) architecture diagram exports, scaling plan, proposal copy
+  api/         FastAPI backend, agents, LangGraph orchestrator, SQLite, streaming buffer
+  web/         Next.js 16 dashboard, 8 pages under (app)/, login outside the auth gate
+render.yaml    Render Blueprint for one-click backend deploy (Python 3.11, free tier)
 ```
+
+---
+
+## Deployment
+
+The repo is wired for split free-tier hosting:
+
+- **Backend on Render** — `render.yaml` at the repo root is a Blueprint. Pointing a Render account at the repo provisions the FastAPI service automatically; the only secret you paste is `GROQ_API_KEY`.
+- **Frontend on Vercel** — Next.js auto-detects. Set `NEXT_PUBLIC_API_URL` to your Render URL in Vercel's project env vars.
+
+Local `.env.local` keeps `NEXT_PUBLIC_API_URL=http://localhost:8000` so `npm run dev` still talks to your local backend.
