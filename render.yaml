@@ -1,0 +1,25 @@
+# Render Blueprint — point Render at this repo via "New → Blueprint"
+# and it'll wire up the backend service end-to-end. The two `sync: false`
+# variables are filled in by hand on first deploy:
+#   GROQ_API_KEY      - your gsk_... key from console.groq.com
+#   ALLOWED_ORIGINS   - the Vercel URL once the frontend ships
+#                       (e.g. https://agent-orchestrator-enterprise.vercel.app)
+services:
+  - type: web
+    name: agent-orchestrator-api
+    runtime: python
+    plan: free
+    rootDir: apps/api
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      - key: DATABASE_URL
+        value: sqlite:///./demo.db
