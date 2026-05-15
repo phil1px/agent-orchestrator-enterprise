@@ -3,6 +3,7 @@ PLAN.md
 
 # Claude Code local settings
 .claude/
+docs/
 
 # Python
 __pycache__/
