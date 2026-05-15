@@ -166,7 +166,42 @@ export const api = {
 
   logout: () =>
     fetch(`${API_URL}/auth/logout`, { method: "POST" }).then(jsonOrThrow<{ ok: boolean }>),
+
+  metrics: () =>
+    fetch(`${API_URL}/metrics`, { cache: "no-store" }).then(jsonOrThrow<Metrics>),
 };
+
+// ---------- metrics ----------
+
+export interface AgentStats {
+  actor: Actor;
+  count_today: number;
+  total_actions: number;
+  last_active_at: string | null;
+}
+
+export interface RecentActivityRow {
+  id: number;
+  task_id: number;
+  vendor: string | null;
+  actor: Actor;
+  action: string;
+  reasoning: string;
+  timestamp: string;
+}
+
+export interface Metrics {
+  tasks_today: number;
+  auto_approved_today: number;
+  awaiting_approval: number;
+  blocked_today: number;
+  total_processed_cents: number;
+  hours_saved_estimate: number;
+  anomalies_caught_today: number;
+  memory_accesses_today: number;
+  per_agent: AgentStats[];
+  recent_activity: RecentActivityRow[];
+}
 
 // ---------- formatting helpers ----------
 

@@ -3,6 +3,7 @@ import asyncio
 import json
 import os
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Any, Optional
 
 from dotenv import load_dotenv
@@ -166,6 +167,117 @@ def _start_task_for(invoice_id: int) -> dict[str, Any]:
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+# ---------- metrics ----------
+
+def _today_utc_start() -> datetime:
+    """Midnight UTC for the current day. We aggregate 'today' from this."""
+    now = datetime.utcnow()
+    return now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+@app.get("/metrics")
+def metrics():
+    """Aggregate KPIs + per-agent stats + recent activity for the dashboard.
+
+    All counts are 'today' (since UTC midnight). totals are lifetime — that
+    feels right for $ processed because the demo session is short.
+    """
+    today = _today_utc_start()
+
+    with Session(engine) as session:
+        all_tasks = session.exec(select(Task)).all()
+        all_audits = session.exec(select(AuditEntry).order_by(AuditEntry.id.desc())).all()
+        invoices_by_id = {i.id: i for i in session.exec(select(Invoice)).all()}
+
+    tasks_today = sum(1 for t in all_tasks if t.created_at >= today)
+    auto_approved_today = sum(
+        1 for t in all_tasks
+        if t.status == InvoiceStatus.APPROVED and t.created_at >= today
+    )
+    awaiting_approval = sum(1 for t in all_tasks if t.status == InvoiceStatus.AWAITING_APPROVAL)
+    blocked_today = sum(
+        1 for t in all_tasks
+        if t.status == InvoiceStatus.BLOCKED and t.created_at >= today
+    )
+
+    # Sum the FINAL committed payment amount for tasks that ended approved.
+    total_processed_cents = 0
+    edited_approvals = 0
+    for a in all_audits:
+        if a.actor != Actor.FINANCE_AGENT:
+            continue
+        amount = (a.payload or {}).get("amount_cents")
+        if isinstance(amount, int):
+            total_processed_cents += amount
+        if a.action == "commit_edited_payment":
+            edited_approvals += 1
+
+    # Heuristic: each auto-approved invoice saves ~6 min of human review,
+    # each edited approval still saves ~2 min. Convert to hours.
+    minutes_saved = auto_approved_today * 6 + edited_approvals * 2
+    hours_saved_estimate = round(minutes_saved / 60, 1)
+
+    anomalies_caught_today = sum(
+        1 for a in all_audits
+        if a.actor == Actor.COMPLIANCE_AGENT
+        and a.timestamp >= today
+        and any(
+            f.get("policy") == "SUBTOTAL_MISMATCH"
+            for f in (a.payload or {}).get("findings", []) or []
+        )
+    )
+
+    memory_accesses_today = sum(
+        1 for a in all_audits
+        if a.timestamp >= today
+        and (a.payload or {}).get("memory_lookup") is not None
+    )
+
+    # Per-agent activity
+    per_agent: list[dict[str, Any]] = []
+    for actor in (Actor.INTAKE_AGENT, Actor.COMPLIANCE_AGENT, Actor.FINANCE_AGENT):
+        actor_audits = [a for a in all_audits if a.actor == actor]
+        last = max((a.timestamp for a in actor_audits), default=None)
+        per_agent.append(
+            {
+                "actor": actor.value,
+                "count_today": sum(1 for a in actor_audits if a.timestamp >= today),
+                "total_actions": len(actor_audits),
+                "last_active_at": last.isoformat() if last else None,
+            }
+        )
+
+    # Recent activity — newest first, joined to invoice for vendor context
+    recent_activity: list[dict[str, Any]] = []
+    for a in all_audits[:10]:
+        task = next((t for t in all_tasks if t.id == a.task_id), None)
+        invoice = invoices_by_id.get(task.invoice_id) if task else None
+        recent_activity.append(
+            {
+                "id": a.id,
+                "task_id": a.task_id,
+                "vendor": invoice.vendor if invoice else None,
+                "actor": a.actor.value,
+                "action": a.action,
+                "reasoning": a.reasoning,
+                "timestamp": a.timestamp.isoformat(),
+            }
+        )
+
+    return {
+        "tasks_today": tasks_today,
+        "auto_approved_today": auto_approved_today,
+        "awaiting_approval": awaiting_approval,
+        "blocked_today": blocked_today,
+        "total_processed_cents": total_processed_cents,
+        "hours_saved_estimate": hours_saved_estimate,
+        "anomalies_caught_today": anomalies_caught_today,
+        "memory_accesses_today": memory_accesses_today,
+        "per_agent": per_agent,
+        "recent_activity": recent_activity,
+    }
 
 
 @app.get("/invoices")
