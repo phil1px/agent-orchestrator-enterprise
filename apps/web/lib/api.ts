@@ -188,7 +188,49 @@ export const api = {
     const qs = p.toString();
     return `${API_URL}/audit/export.csv${qs ? `?${qs}` : ""}`;
   },
+
+  vendors: () =>
+    fetch(`${API_URL}/vendors`, { cache: "no-store" }).then(jsonOrThrow<VendorRollup[]>),
+
+  vendorProfile: (vendor: string) =>
+    fetch(`${API_URL}/vendors/${encodeURIComponent(vendor)}/profile`, {
+      cache: "no-store",
+    }).then(jsonOrThrow<VendorProfile>),
 };
+
+// ---------- vendors ----------
+
+export interface VendorRollup {
+  vendor: string;
+  w9_on_file: boolean;
+  payment_count: number;
+  total_paid_cents: number;
+  anomaly_count: number;
+  last_paid_at: string | null;
+  invoice_count: number;
+}
+
+export interface VendorPaymentRow {
+  id: number;
+  amount_cents: number;
+  paid_at: string;
+  was_anomaly: boolean;
+  note: string | null;
+}
+
+export interface VendorRecentInvoice {
+  id: number;
+  project_code: string;
+  amount_cents: number;
+  status: InvoiceStatus;
+  task_id: number | null;
+  created_at: string;
+}
+
+export interface VendorProfile extends VendorRollup {
+  payments: VendorPaymentRow[];
+  recent_invoices: VendorRecentInvoice[];
+}
 
 // ---------- metrics ----------
 

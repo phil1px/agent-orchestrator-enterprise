@@ -22,6 +22,7 @@ from models import (
     AuditEntry,
     Invoice,
     InvoiceStatus,
+    PaymentHistory,
     Task,
     WorkflowNode,
 )
@@ -421,6 +422,89 @@ def _filter_audit_rows(
             if needle in (r.reasoning or "").lower() or needle in (r.action or "").lower()
         ]
     return rows
+
+
+# ---------- vendors ----------
+
+def _vendor_rollup(
+    vendor: str,
+    invoices: list[Invoice],
+    payments: list[PaymentHistory],
+) -> dict[str, Any]:
+    inv_for_vendor = [i for i in invoices if i.vendor == vendor]
+    pay_for_vendor = [p for p in payments if p.vendor == vendor]
+    last_paid = max((p.paid_at for p in pay_for_vendor), default=None)
+    return {
+        "vendor": vendor,
+        # W-9 status comes from the latest invoice we have for them — the demo
+        # only has one invoice per vendor today, but this generalises.
+        "w9_on_file": (inv_for_vendor[-1].vendor_w9_on_file if inv_for_vendor else True),
+        "payment_count": len(pay_for_vendor),
+        "total_paid_cents": sum(p.amount_cents for p in pay_for_vendor),
+        "anomaly_count": sum(1 for p in pay_for_vendor if p.was_anomaly),
+        "last_paid_at": last_paid.isoformat() if last_paid else None,
+        "invoice_count": len(inv_for_vendor),
+    }
+
+
+@app.get("/vendors")
+def list_vendors():
+    """List every vendor we know about, with summary KPIs."""
+    with Session(engine) as session:
+        invoices = session.exec(select(Invoice)).all()
+        payments = session.exec(select(PaymentHistory)).all()
+    # Union of vendor names across both tables
+    names = sorted({i.vendor for i in invoices} | {p.vendor for p in payments})
+    return [_vendor_rollup(n, invoices, payments) for n in names]
+
+
+@app.get("/vendors/{vendor}/profile")
+def vendor_profile(vendor: str):
+    """Full profile: rollup + payment history + recent invoices."""
+    with Session(engine) as session:
+        invoices = session.exec(select(Invoice).where(Invoice.vendor == vendor)).all()
+        payments = session.exec(
+            select(PaymentHistory).where(PaymentHistory.vendor == vendor)
+        ).all()
+        all_invoices = session.exec(select(Invoice)).all()
+        all_payments = session.exec(select(PaymentHistory)).all()
+        # Find the most-recent task per invoice for status linking
+        tasks_by_invoice: dict[int, Task] = {}
+        for t in session.exec(select(Task).order_by(Task.id.desc())).all():
+            tasks_by_invoice.setdefault(t.invoice_id, t)
+
+    if not invoices and not payments:
+        raise HTTPException(404, f"vendor '{vendor}' not found")
+
+    rollup = _vendor_rollup(vendor, all_invoices, all_payments)
+
+    payments_sorted = sorted(payments, key=lambda p: p.paid_at, reverse=True)
+    invoices_sorted = sorted(invoices, key=lambda i: i.created_at, reverse=True)
+
+    return {
+        **rollup,
+        "payments": [
+            {
+                "id": p.id,
+                "amount_cents": p.amount_cents,
+                "paid_at": p.paid_at.isoformat(),
+                "was_anomaly": p.was_anomaly,
+                "note": p.note,
+            }
+            for p in payments_sorted
+        ],
+        "recent_invoices": [
+            {
+                "id": i.id,
+                "project_code": i.project_code,
+                "amount_cents": i.amount_cents,
+                "status": i.status.value,
+                "task_id": tasks_by_invoice.get(i.id).id if tasks_by_invoice.get(i.id) else None,
+                "created_at": i.created_at.isoformat(),
+            }
+            for i in invoices_sorted[:10]
+        ],
+    }
 
 
 @app.get("/audit")
