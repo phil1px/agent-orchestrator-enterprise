@@ -143,6 +143,19 @@ export const api = {
   startInvoice: (id: number) =>
     fetch(`${API_URL}/invoices/${id}/start`, { method: "POST" }).then(jsonOrThrow<Task>),
 
+  createInvoice: (body: {
+    vendor: string;
+    project_code: string;
+    raw_text: string;
+    amount_cents: number;
+    vendor_w9_on_file: boolean;
+  }) =>
+    fetch(`${API_URL}/invoices`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then(jsonOrThrow<{ id: number; status: InvoiceStatus }>),
+
   approve: (
     taskId: number,
     body: {

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   LayoutDashboard,
+  FilePlus2,
   ListChecks,
   ScrollText,
   Building2,
@@ -13,7 +14,6 @@ import {
   ShieldCheck,
   Settings,
   LogOut,
-  HelpCircle,
 } from "lucide-react";
 import { api } from "../../lib/api";
 
@@ -24,12 +24,13 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/queue",     label: "Queue",     icon: ListChecks },
-  { href: "/audit",     label: "Audit Log", icon: ScrollText },
-  { href: "/vendors",   label: "Vendors",   icon: Building2 },
-  { href: "/agents",    label: "Agents",    icon: Bot },
-  { href: "/policies",  label: "Policies",  icon: ShieldCheck },
+  { href: "/dashboard",   label: "Dashboard",   icon: LayoutDashboard },
+  { href: "/new-invoice", label: "New Invoice", icon: FilePlus2 },
+  { href: "/queue",       label: "Queue",       icon: ListChecks },
+  { href: "/audit",       label: "Audit Log",   icon: ScrollText },
+  { href: "/vendors",     label: "Vendors",     icon: Building2 },
+  { href: "/agents",      label: "Agents",      icon: Bot },
+  { href: "/policies",    label: "Policies",    icon: ShieldCheck },
 ];
 
 export default function Sidebar() {
@@ -150,13 +151,6 @@ export default function Sidebar() {
             />
             {healthy === false ? "API offline" : healthy ? "API online" : "Connecting…"}
           </span>
-          <button
-            type="button"
-            title="Keyboard shortcuts (coming soon)"
-            className="text-zinc-500 hover:text-zinc-200"
-          >
-            <HelpCircle className="h-3.5 w-3.5" />
-          </button>
         </div>
         <div className="flex items-center gap-2 rounded bg-zinc-900/60 px-2 py-1.5">
           <div className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600/40 text-[10px] font-semibold text-blue-100 ring-1 ring-blue-500/40">
