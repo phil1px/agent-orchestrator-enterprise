@@ -39,6 +39,7 @@ class WorkflowState(TypedDict, total=False):
 
     extracted: Annotated[dict[str, Any], _merge]
     compliance_result: Annotated[dict[str, Any], _merge]
+    proposed_payment: Annotated[dict[str, Any], _merge]
     payment: Annotated[dict[str, Any], _merge]
 
     human_decision: Annotated[dict[str, Any], _merge]
@@ -92,6 +93,19 @@ def _update_task(task_id: int, *, current_node: WorkflowNode, status: InvoiceSta
         session.commit()
 
 
+def _patch_task_state(task_id: int, patch: dict[str, Any]) -> None:
+    """Merge keys into Task.state so the frontend can read transient workflow
+    artifacts (e.g. the pre-drafted payment shown in the approval modal)."""
+    with Session(engine) as session:
+        task = session.get(Task, task_id)
+        if task is None:
+            return
+        task.state = {**(task.state or {}), **patch}
+        task.updated_at = datetime.utcnow()
+        session.add(task)
+        session.commit()
+
+
 # ---------- nodes ----------
 
 def intake_node(state: WorkflowState) -> WorkflowState:
@@ -127,13 +141,25 @@ def compliance_node(state: WorkflowState) -> WorkflowState:
 
 
 def enter_review_node(state: WorkflowState) -> WorkflowState:
-    """Mark the task awaiting approval and write the request audit. Runs once."""
+    """Mark the task awaiting approval, pre-draft the payment, write the
+    request audit. Runs once."""
     task_id = state["task_id"]
     _update_task(
         task_id,
         current_node=WorkflowNode.HUMAN_REVIEW,
         status=InvoiceStatus.AWAITING_APPROVAL,
     )
+
+    # Pre-draft the payment so the human can review and edit it in the modal
+    # before approving. The same draft is reused by finance_node — we don't
+    # call the LLM twice.
+    proposed_payment = finance.draft(
+        vendor=state["vendor"],
+        extracted=state["extracted"],
+        compliance=state.get("compliance_result", {}),
+    )
+    _patch_task_state(task_id, {"proposed_payment": proposed_payment})
+
     audit = _persist_audit(
         task_id,
         Actor.ORCHESTRATOR,
@@ -143,9 +169,10 @@ def enter_review_node(state: WorkflowState) -> WorkflowState:
         payload={
             "compliance": state.get("compliance_result"),
             "extracted": state.get("extracted"),
+            "proposed_payment": proposed_payment,
         },
     )
-    return {"audit": [audit]}
+    return {"audit": [audit], "proposed_payment": proposed_payment}
 
 
 def wait_for_decision_node(state: WorkflowState) -> WorkflowState:
@@ -181,19 +208,32 @@ def finance_node(state: WorkflowState) -> WorkflowState:
     _update_task(task_id, current_node=WorkflowNode.FINANCE, status=InvoiceStatus.RUNNING)
 
     human_edits = (state.get("human_decision") or {}).get("edited_payload")
+    proposed = state.get("proposed_payment")  # pre-drafted in enter_review_node, if any
+
     result = finance.run(
         vendor=state["vendor"],
         extracted=state["extracted"],
         compliance=state.get("compliance_result", {}),
         human_edits=human_edits,
+        proposed=proposed,
     )
+
+    edited = bool(human_edits)
+    action = "commit_edited_payment" if edited else "draft_payment_instruction"
+    reasoning = result["reasoning"]
+    if edited:
+        reasoning = (
+            f"Applied human edits to the proposed payment: "
+            f"{', '.join(human_edits.keys())}. " + reasoning
+        )
+
     audit = _persist_audit(
         task_id,
         Actor.FINANCE_AGENT,
         WorkflowNode.FINANCE,
-        action="draft_payment_instruction",
-        reasoning=result["reasoning"],
-        payload=result["payment"],
+        action=action,
+        reasoning=reasoning,
+        payload={**result["payment"], "human_edits": human_edits or {}},
     )
     return {"payment": result["payment"], "audit": [audit]}
 

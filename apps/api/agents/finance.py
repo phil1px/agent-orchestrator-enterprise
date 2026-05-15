@@ -32,12 +32,14 @@ def _default_due_date(payment_terms: str | None) -> str:
     return (date.today() + timedelta(days=days)).isoformat()
 
 
-def run(
+def draft(
     vendor: str,
     extracted: dict[str, Any],
     compliance: dict[str, Any],
-    human_edits: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    """Produce a payment instruction. No side effects, no audit. Used by
+    enter_review_node to pre-fill the human-approval modal.
+    """
     llm = get_llm().with_structured_output(PaymentInstruction)
     result: PaymentInstruction = llm.invoke(
         [
@@ -52,12 +54,25 @@ def run(
             ),
         ]
     )
+    return result.model_dump()
 
-    payment = result.model_dump()
+
+def run(
+    vendor: str,
+    extracted: dict[str, Any],
+    compliance: dict[str, Any],
+    human_edits: dict[str, Any] | None = None,
+    proposed: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Produce the final payment for the audit log. If a `proposed` payment was
+    pre-drafted (by enter_review_node), reuse it instead of calling the LLM
+    again — keeps human edits coherent with what they actually saw on screen.
+    """
+    payment = proposed if proposed is not None else draft(vendor, extracted, compliance)
     if human_edits:
-        payment.update(human_edits)
+        payment = {**payment, **human_edits}
 
     return {
         "payment": payment,
-        "reasoning": payment["summary"],
+        "reasoning": payment.get("summary") or "Payment drafted.",
     }
