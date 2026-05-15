@@ -1,0 +1,144 @@
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+// ---------- types ----------
+
+export type InvoiceStatus =
+  | "pending"
+  | "running"
+  | "awaiting_approval"
+  | "approved"
+  | "rejected"
+  | "blocked";
+
+export type WorkflowNode =
+  | "intake"
+  | "compliance"
+  | "human_review"
+  | "finance"
+  | "done";
+
+export type Actor =
+  | "intake_agent"
+  | "compliance_agent"
+  | "finance_agent"
+  | "orchestrator"
+  | "human"
+  | "system";
+
+export type ApprovalDecision = "approve" | "reject" | "edit";
+
+export interface Invoice {
+  id: number;
+  vendor: string;
+  project_code: string;
+  amount_cents: number;
+  vendor_w9_on_file: boolean;
+  status: InvoiceStatus;
+  raw_text: string;
+}
+
+export interface AuditEntry {
+  id: number;
+  task_id: number;
+  actor: Actor;
+  node: WorkflowNode;
+  action: string;
+  reasoning: string;
+  payload: Record<string, unknown>;
+  timestamp: string;
+}
+
+export interface Task {
+  id: number;
+  invoice_id: number;
+  current_node: WorkflowNode;
+  status: InvoiceStatus;
+  state: Record<string, unknown>;
+  vendor: string | null;
+  amount_cents: number | null;
+  project_code: string | null;
+  audit: AuditEntry[];
+  created_at: string;
+  updated_at: string;
+}
+
+// ---------- fetchers ----------
+
+async function jsonOrThrow<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`${res.status} ${res.statusText}: ${body.slice(0, 200)}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  health: () => fetch(`${API_URL}/health`).then(jsonOrThrow<{ status: string }>),
+
+  listInvoices: () =>
+    fetch(`${API_URL}/invoices`, { cache: "no-store" }).then(jsonOrThrow<Invoice[]>),
+
+  listTasks: () =>
+    fetch(`${API_URL}/tasks`, { cache: "no-store" }).then(jsonOrThrow<Task[]>),
+
+  getTask: (id: number) =>
+    fetch(`${API_URL}/tasks/${id}`, { cache: "no-store" }).then(jsonOrThrow<Task>),
+
+  startInvoice: (id: number) =>
+    fetch(`${API_URL}/invoices/${id}/start`, { method: "POST" }).then(jsonOrThrow<Task>),
+
+  approve: (
+    taskId: number,
+    body: {
+      decision: ApprovalDecision;
+      human_note?: string;
+      edited_payload?: Record<string, unknown>;
+    },
+  ) =>
+    fetch(`${API_URL}/tasks/${taskId}/approve`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then(jsonOrThrow<Task>),
+};
+
+// ---------- formatting helpers ----------
+
+export const cents = (n: number | null | undefined) =>
+  n == null ? "—" : `$${(n / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+export const STATUS_STYLES: Record<InvoiceStatus, { label: string; cls: string }> = {
+  pending:           { label: "Pending",            cls: "bg-zinc-700 text-zinc-200" },
+  running:           { label: "Running",            cls: "bg-blue-600/30 text-blue-200 ring-1 ring-blue-500/40" },
+  awaiting_approval: { label: "Awaiting approval",  cls: "bg-amber-500/30 text-amber-200 ring-1 ring-amber-500/40" },
+  approved:          { label: "Approved",           cls: "bg-emerald-600/30 text-emerald-200 ring-1 ring-emerald-500/40" },
+  rejected:          { label: "Rejected",           cls: "bg-rose-600/30 text-rose-200 ring-1 ring-rose-500/40" },
+  blocked:           { label: "Blocked",            cls: "bg-rose-700/40 text-rose-100 ring-1 ring-rose-500/50" },
+};
+
+export const ACTOR_LABEL: Record<Actor, string> = {
+  intake_agent:     "Intake",
+  compliance_agent: "Compliance",
+  finance_agent:    "Finance",
+  orchestrator:     "Orchestrator",
+  human:            "Human",
+  system:           "System",
+};
+
+export const ACTOR_COLOR: Record<Actor, string> = {
+  intake_agent:     "bg-cyan-600/30 text-cyan-100 ring-1 ring-cyan-500/40",
+  compliance_agent: "bg-violet-600/30 text-violet-100 ring-1 ring-violet-500/40",
+  finance_agent:    "bg-emerald-600/30 text-emerald-100 ring-1 ring-emerald-500/40",
+  orchestrator:     "bg-zinc-600/30 text-zinc-100 ring-1 ring-zinc-500/40",
+  human:            "bg-amber-500/30 text-amber-100 ring-1 ring-amber-500/40",
+  system:           "bg-zinc-700 text-zinc-200",
+};
+
+export const NODE_LABEL: Record<WorkflowNode, string> = {
+  intake:       "Intake",
+  compliance:   "Compliance",
+  human_review: "Human Review",
+  finance:      "Finance",
+  done:         "Done",
+};
