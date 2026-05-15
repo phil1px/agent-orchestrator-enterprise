@@ -163,13 +163,26 @@ def enter_review_node(state: WorkflowState) -> WorkflowState:
     # call the LLM twice. Stream the narrative so the user sees Finance
     # "thinking" before the modal opens.
     capture = StreamCapture(task_id, actor="finance_agent", node="human_review")
-    proposed_payment = finance.draft(
+    proposed_with_memory = finance.draft(
         vendor=state["vendor"],
         extracted=state["extracted"],
         compliance=state.get("compliance_result", {}),
         stream_callbacks=[capture],
     )
-    _patch_task_state(task_id, {"proposed_payment": proposed_payment})
+    # Keep the memory_lookup on the LangGraph state so finance_node can also
+    # surface it later, but strip it from the payment we patch into task.state
+    # — that one's read by the approval modal and shouldn't show internals.
+    memory_lookup = proposed_with_memory.get("_memory_lookup")
+    proposed_clean = {k: v for k, v in proposed_with_memory.items() if not k.startswith("_")}
+    _patch_task_state(task_id, {"proposed_payment": proposed_clean})
+
+    audit_payload: dict[str, Any] = {
+        "compliance": state.get("compliance_result"),
+        "extracted": state.get("extracted"),
+        "proposed_payment": proposed_clean,
+    }
+    if memory_lookup is not None:
+        audit_payload["memory_lookup"] = memory_lookup
 
     audit = _persist_audit(
         task_id,
@@ -177,13 +190,11 @@ def enter_review_node(state: WorkflowState) -> WorkflowState:
         WorkflowNode.HUMAN_REVIEW,
         action="request_human_approval",
         reasoning="Compliance flagged this invoice for human review. Workflow paused.",
-        payload={
-            "compliance": state.get("compliance_result"),
-            "extracted": state.get("extracted"),
-            "proposed_payment": proposed_payment,
-        },
+        payload=audit_payload,
     )
-    return {"audit": [audit], "proposed_payment": proposed_payment}
+    # Pass the WITH-memory version through the LangGraph state so finance_node
+    # can re-surface the lookup in its own audit entry.
+    return {"audit": [audit], "proposed_payment": proposed_with_memory}
 
 
 def wait_for_decision_node(state: WorkflowState) -> WorkflowState:
@@ -224,9 +235,11 @@ def finance_node(state: WorkflowState) -> WorkflowState:
     # Only stream the narrative when we're actually drafting fresh (auto-approve
     # path). When `proposed` is present, the user already watched it stream in
     # enter_review_node — re-streaming would feel duplicated.
+    # Truthy check — see note in finance.run(): LangGraph initialises
+    # Annotated[dict] state fields to {} so we can't rely on `is None`.
     capture = (
         [StreamCapture(task_id, actor="finance_agent", node="finance")]
-        if proposed is None
+        if not proposed
         else None
     )
 
@@ -248,15 +261,21 @@ def finance_node(state: WorkflowState) -> WorkflowState:
             f"{', '.join(human_edits.keys())}. " + reasoning
         )
 
+    payment = dict(result["payment"])
+    memory_lookup = payment.pop("_memory_lookup", None)
+    payload = {**payment, "human_edits": human_edits or {}}
+    if memory_lookup is not None:
+        payload["memory_lookup"] = memory_lookup
+
     audit = _persist_audit(
         task_id,
         Actor.FINANCE_AGENT,
         WorkflowNode.FINANCE,
         action=action,
         reasoning=reasoning,
-        payload={**result["payment"], "human_edits": human_edits or {}},
+        payload=payload,
     )
-    return {"payment": result["payment"], "audit": [audit]}
+    return {"payment": payment, "audit": [audit]}
 
 
 def done_node(state: WorkflowState) -> WorkflowState:

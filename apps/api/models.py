@@ -77,3 +77,16 @@ class Approval(SQLModel, table=True):
     human_note: Optional[str] = None
     edited_payload: Optional[dict[str, Any]] = Field(default=None, sa_column=Column(JSON))
     approved_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class PaymentHistory(SQLModel, table=True):
+    """Historical payments a vendor has received from us. The Finance agent
+    queries this as 'shared memory' before drafting a new payment, so it can
+    cite prior amounts and flag anomalies."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    vendor: str = Field(index=True)
+    amount_cents: int
+    paid_at: datetime
+    was_anomaly: bool = False
+    note: Optional[str] = None

@@ -197,3 +197,30 @@ export const NODE_LABEL: Record<WorkflowNode, string> = {
   finance:      "Finance",
   done:         "Done",
 };
+
+// ---------- shared memory helpers ----------
+
+export interface MemoryLookup {
+  vendor: string;
+  count: number;
+  total_cents: number;
+  avg_cents: number;
+  min_cents: number;
+  max_cents: number;
+  last_paid_at: string | null;
+  anomaly_count: number;
+  is_new_vendor: boolean;
+  recent_payments: Array<{
+    amount_cents: number;
+    paid_at: string;
+    was_anomaly: boolean;
+    note: string | null;
+  }>;
+}
+
+export function getMemoryLookup(payload: Record<string, unknown> | undefined): MemoryLookup | null {
+  if (!payload) return null;
+  const m = payload["memory_lookup"];
+  if (!m || typeof m !== "object") return null;
+  return m as MemoryLookup;
+}

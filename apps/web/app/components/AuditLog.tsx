@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import type { AuditEntry } from "../../lib/api";
-import { ACTOR_COLOR, ACTOR_LABEL } from "../../lib/api";
+import { ACTOR_COLOR, ACTOR_LABEL, getMemoryLookup } from "../../lib/api";
+import MemoryPill from "./MemoryPill";
 
 interface Props {
   audit: AuditEntry[];
@@ -79,6 +80,14 @@ export default function AuditLog({ audit }: Props) {
                   <p className="mt-1 line-clamp-2 text-[12px] leading-snug text-zinc-300">
                     {a.reasoning}
                   </p>
+                  {(() => {
+                    const memory = getMemoryLookup(a.payload);
+                    return memory ? (
+                      <div className="mt-1.5">
+                        <MemoryPill memory={memory} compact />
+                      </div>
+                    ) : null;
+                  })()}
                   {isOpen && (
                     <pre className="mt-2 max-h-64 overflow-auto rounded bg-zinc-900 p-2 text-[10.5px] leading-snug text-zinc-300">
                       {JSON.stringify(a.payload, null, 2)}

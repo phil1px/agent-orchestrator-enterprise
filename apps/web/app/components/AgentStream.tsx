@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import type { Actor, AuditEntry } from "../../lib/api";
-import { ACTOR_COLOR, ACTOR_LABEL } from "../../lib/api";
+import { ACTOR_COLOR, ACTOR_LABEL, getMemoryLookup } from "../../lib/api";
+import MemoryPill from "./MemoryPill";
 
 interface Props {
   audit: AuditEntry[];
@@ -42,19 +43,27 @@ export default function AgentStream({ audit, liveText, liveActor }: Props) {
           </p>
         ) : (
           <>
-            {audit.map((a) => (
-              <div key={a.id} className="rounded border border-zinc-800/60 bg-zinc-950/60 p-2.5">
-                <div className="mb-1 flex items-center gap-2">
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${ACTOR_COLOR[a.actor]}`}
-                  >
-                    {ACTOR_LABEL[a.actor]}
-                  </span>
-                  <span className="font-mono text-[10px] text-zinc-500">{a.action}</span>
+            {audit.map((a) => {
+              const memory = getMemoryLookup(a.payload);
+              return (
+                <div key={a.id} className="rounded border border-zinc-800/60 bg-zinc-950/60 p-2.5">
+                  <div className="mb-1 flex items-center gap-2">
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${ACTOR_COLOR[a.actor]}`}
+                    >
+                      {ACTOR_LABEL[a.actor]}
+                    </span>
+                    <span className="font-mono text-[10px] text-zinc-500">{a.action}</span>
+                  </div>
+                  {memory && (
+                    <div className="mb-2">
+                      <MemoryPill memory={memory} />
+                    </div>
+                  )}
+                  <p className="text-[13px] leading-snug text-zinc-200 whitespace-pre-wrap">{a.reasoning}</p>
                 </div>
-                <p className="text-[13px] leading-snug text-zinc-200 whitespace-pre-wrap">{a.reasoning}</p>
-              </div>
-            ))}
+              );
+            })}
             {hasLive && liveActor && (
               <div className="rounded border border-emerald-500/40 bg-emerald-500/5 p-2.5">
                 <div className="mb-1 flex items-center gap-2">

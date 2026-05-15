@@ -3,11 +3,16 @@
   2. Large invoice (>$5K)             -> halts at human review for PE sign-off
   3. Missing W-9                      -> blocked at compliance
   4. Stated total != sum of items     -> flagged for review (anomaly catch)
+
+Also seeds a per-vendor payment history that the Finance agent reads as
+"shared memory" before drafting a new payment.
 """
+from datetime import datetime, timedelta
+
 from sqlmodel import Session, select
 
 from db import engine, init_db
-from models import Invoice, InvoiceStatus
+from models import Invoice, InvoiceStatus, PaymentHistory
 
 DEMO_INVOICES: list[dict] = [
     {
@@ -89,16 +94,49 @@ DEMO_INVOICES: list[dict] = [
 ]
 
 
+# Realistic-looking past payments per vendor. Hartwell and Cascade are
+# established — multiple clean prior payments. Atlas is a new vendor (no
+# history). Beacon has one prior anomaly the agent can flag.
+def _months_ago(n: int) -> datetime:
+    return datetime.utcnow() - timedelta(days=30 * n)
+
+
+PAYMENT_HISTORY: list[dict] = [
+    # Hartwell — 4 small surveying jobs, all clean
+    {"vendor": "Hartwell Surveying LLC", "amount_cents": 138_000, "paid_at": _months_ago(2),  "was_anomaly": False, "note": "Topo survey, Westgate Plaza"},
+    {"vendor": "Hartwell Surveying LLC", "amount_cents": 142_500, "paid_at": _months_ago(5),  "was_anomaly": False, "note": "Topo survey, Riverside Industrial"},
+    {"vendor": "Hartwell Surveying LLC", "amount_cents": 117_000, "paid_at": _months_ago(8),  "was_anomaly": False, "note": "Boundary survey, Maple Heights"},
+    {"vendor": "Hartwell Surveying LLC", "amount_cents": 158_000, "paid_at": _months_ago(11), "was_anomaly": False, "note": "Topo + drone, Northgate"},
+
+    # Cascade — geotech, larger amounts, all clean
+    {"vendor": "Cascade Geotechnical, PLLC", "amount_cents": 692_000, "paid_at": _months_ago(3),  "was_anomaly": False, "note": "Geotech Phase I, Northgate Hospital"},
+    {"vendor": "Cascade Geotechnical, PLLC", "amount_cents": 745_000, "paid_at": _months_ago(7),  "was_anomaly": False, "note": "Borings, Fairview Mixed-Use"},
+    {"vendor": "Cascade Geotechnical, PLLC", "amount_cents": 612_500, "paid_at": _months_ago(13), "was_anomaly": False, "note": "Slope stability assessment"},
+
+    # Beacon — one anomaly in their history (prior over-billing)
+    {"vendor": "Beacon Welding & Fabrication", "amount_cents": 380_000, "paid_at": _months_ago(2),  "was_anomaly": False, "note": "Steel fab, Westgate"},
+    {"vendor": "Beacon Welding & Fabrication", "amount_cents": 425_000, "paid_at": _months_ago(6),  "was_anomaly": False, "note": "Field welding, Riverside"},
+    {"vendor": "Beacon Welding & Fabrication", "amount_cents": 280_000, "paid_at": _months_ago(9),  "was_anomaly": True,  "note": "Adjusted down $620 — math error caught by AP"},
+
+    # Atlas — no prior history (new vendor)
+]
+
+
 def seed_if_empty() -> int:
     init_db()
     inserted = 0
     with Session(engine) as session:
         existing = session.exec(select(Invoice)).first()
-        if existing is not None:
-            return 0
-        for row in DEMO_INVOICES:
-            session.add(Invoice(status=InvoiceStatus.PENDING, **row))
-            inserted += 1
+        if existing is None:
+            for row in DEMO_INVOICES:
+                session.add(Invoice(status=InvoiceStatus.PENDING, **row))
+                inserted += 1
+
+        # Seed payment history independently — same idempotency check
+        if session.exec(select(PaymentHistory)).first() is None:
+            for row in PAYMENT_HISTORY:
+                session.add(PaymentHistory(**row))
+
         session.commit()
     return inserted
 
