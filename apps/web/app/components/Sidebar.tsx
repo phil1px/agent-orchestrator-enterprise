@@ -10,6 +10,7 @@ import {
   ScrollText,
   Building2,
   Bot,
+  ShieldCheck,
   Settings,
   LogOut,
   HelpCircle,
@@ -28,6 +29,7 @@ const NAV: NavItem[] = [
   { href: "/audit",     label: "Audit Log", icon: ScrollText },
   { href: "/vendors",   label: "Vendors",   icon: Building2 },
   { href: "/agents",    label: "Agents",    icon: Bot },
+  { href: "/policies",  label: "Policies",  icon: ShieldCheck },
 ];
 
 export default function Sidebar() {

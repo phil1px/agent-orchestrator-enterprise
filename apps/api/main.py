@@ -170,6 +170,127 @@ def health():
     return {"status": "ok"}
 
 
+# ---------- agents directory ----------
+
+# Static metadata that maps each agent's identity (role, model, what it does).
+# Counts are derived live from the audit log so the page always reflects reality.
+AGENT_DIRECTORY: list[dict[str, str]] = [
+    {
+        "actor": Actor.INTAKE_AGENT.value,
+        "name": "Intake Agent",
+        "role": "Extracts structured invoice data — line items, totals, vendor, project — from raw text.",
+        "model": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile") + " via Groq",
+        "tools": "with_structured_output(IntakeResult)",
+    },
+    {
+        "actor": Actor.COMPLIANCE_AGENT.value,
+        "name": "Compliance Agent",
+        "role": "Applies deterministic policy rules (W-9, PE sign-off, subtotal mismatch) and writes the human-readable justification.",
+        "model": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile") + " via Groq",
+        "tools": "with_structured_output(ComplianceJustification) + Python policy table",
+    },
+    {
+        "actor": Actor.FINANCE_AGENT.value,
+        "name": "Finance Agent",
+        "role": "Drafts the payment instruction, citing vendor history. Re-uses the human's edits when an approver tweaks the draft.",
+        "model": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile") + " via Groq",
+        "tools": "with_structured_output(PaymentInstruction) + lookup_vendor_history()",
+    },
+]
+
+
+# ---------- policy directory ----------
+
+# The actual rules live in agents/compliance.py (deterministic). This block
+# describes them in plain English so the UI can present the SAME rules the
+# Compliance Agent enforces — and the audit log shows when each one fired.
+POLICIES: list[dict[str, Any]] = [
+    {
+        "policy": "VENDOR_ONBOARDING",
+        "title": "Missing W-9 blocks payment",
+        "description": (
+            "Payment cannot be processed unless the vendor's IRS Form W-9 is on file. "
+            "Required for 1099 reporting; without it the firm risks 24% backup withholding penalties."
+        ),
+        "severity": "blocking",
+        "trigger_summary": "vendor.w9_on_file == false",
+        "owner": "Accounts Payable",
+    },
+    {
+        "policy": "PE_SIGNOFF_OVER_5K",
+        "title": "Invoices over $5,000 need PE sign-off",
+        "description": (
+            "Any invoice with a subtotal at or above $5,000 must be reviewed and signed off by a "
+            "Professional Engineer before payment is authorized."
+        ),
+        "severity": "review",
+        "trigger_summary": "invoice.subtotal_cents >= 500_000",
+        "owner": "Engineering Manager",
+    },
+    {
+        "policy": "SUBTOTAL_MISMATCH",
+        "title": "Stated total must match itemized lines",
+        "description": (
+            "When the printed Total on an invoice differs from the sum of the line items by more "
+            "than $1.00, route the invoice to a human approver before paying."
+        ),
+        "severity": "review",
+        "trigger_summary": "abs(invoice.stated_total - invoice.subtotal) > 100",
+        "owner": "Accounts Payable",
+    },
+]
+
+
+@app.get("/policies")
+def list_policies():
+    """Active policy rules with live hit counts derived from the audit log."""
+    with Session(engine) as session:
+        all_audits = session.exec(select(AuditEntry)).all()
+
+    out: list[dict[str, Any]] = []
+    for p in POLICIES:
+        firings = []
+        for a in all_audits:
+            if a.actor != Actor.COMPLIANCE_AGENT:
+                continue
+            findings = (a.payload or {}).get("findings") or []
+            if any(f.get("policy") == p["policy"] for f in findings):
+                firings.append(a)
+        last = max((a.timestamp for a in firings), default=None)
+        out.append(
+            {
+                **p,
+                "active": True,
+                "hit_count": len(firings),
+                "last_triggered_at": last.isoformat() if last else None,
+            }
+        )
+    return out
+
+
+@app.get("/agents")
+def list_agents():
+    """Each registered agent with live activity counts pulled from the audit log."""
+    today = _today_utc_start()
+    with Session(engine) as session:
+        all_audits = session.exec(select(AuditEntry)).all()
+
+    out: list[dict[str, Any]] = []
+    for meta in AGENT_DIRECTORY:
+        actor_audits = [a for a in all_audits if a.actor.value == meta["actor"]]
+        last = max((a.timestamp for a in actor_audits), default=None)
+        out.append(
+            {
+                **meta,
+                "count_today": sum(1 for a in actor_audits if a.timestamp >= today),
+                "total_actions": len(actor_audits),
+                "last_active_at": last.isoformat() if last else None,
+                "status": "online",  # always — the agent is just code, no daemon
+            }
+        )
+    return out
+
+
 # ---------- metrics ----------
 
 def _today_utc_start() -> datetime:
@@ -320,11 +441,83 @@ def _run_graph(initial_state: dict[str, Any], task_id: int) -> None:
 
 
 def _resume_graph(task_id: int, resume_value: dict[str, Any]) -> None:
+    """Resume a paused graph. If the in-memory checkpoint is gone (the server
+    was restarted while the task was paused at human_review), fall back to
+    finalizing the task directly so the human's decision still lands and the
+    UI doesn't get stuck on a dead awaiting_approval row.
+    """
     config = {"configurable": {"thread_id": str(task_id)}}
+    snapshot = graph.get_state(config)
+    has_checkpoint = bool(snapshot and snapshot.values)
+
+    if not has_checkpoint:
+        _finalize_orphan_task(task_id, resume_value)
+        return
+
     try:
         graph.invoke(Command(resume=resume_value), config=config)
     except Exception as e:  # noqa: BLE001
         print(f"[graph resume error task={task_id}] {e}")
+
+
+def _finalize_orphan_task(task_id: int, resume_value: dict[str, Any]) -> None:
+    """The LangGraph checkpoint is gone (server restart). Write the human
+    decision audit, mark the task as approved/rejected, and stamp a system
+    note so the audit log is honest about the orphan path."""
+    decision = resume_value.get("decision", "unknown")
+    note = resume_value.get("human_note") or "(no note)"
+
+    with Session(engine) as session:
+        task = session.get(Task, task_id)
+        if task is None:
+            return
+
+        # Write the human's decision row
+        session.add(
+            AuditEntry(
+                task_id=task_id,
+                actor=Actor.HUMAN,
+                node=WorkflowNode.HUMAN_REVIEW,
+                action=f"human_{decision}",
+                reasoning=note,
+                payload=resume_value,
+            )
+        )
+        # System note explaining the orphan path
+        session.add(
+            AuditEntry(
+                task_id=task_id,
+                actor=Actor.SYSTEM,
+                node=WorkflowNode.HUMAN_REVIEW,
+                action="resume_after_restart",
+                reasoning=(
+                    "Workflow state was lost during a server restart. The human's "
+                    "decision was recorded directly without re-running Finance. In "
+                    "production this would not happen — checkpoints would persist."
+                ),
+                payload={},
+            )
+        )
+        new_status = (
+            InvoiceStatus.APPROVED if decision == "approve" else InvoiceStatus.REJECTED
+        )
+        task.current_node = WorkflowNode.DONE
+        task.status = new_status
+        task.updated_at = datetime.utcnow()
+        session.add(task)
+
+        session.add(
+            AuditEntry(
+                task_id=task_id,
+                actor=Actor.ORCHESTRATOR,
+                node=WorkflowNode.DONE,
+                action="workflow_complete",
+                reasoning=f"Workflow finished with status: {new_status.value}.",
+                payload={"final_status": new_status.value},
+            )
+        )
+        session.commit()
+    streaming.clear(task_id)
 
 
 @app.post("/invoices/{invoice_id}/start")

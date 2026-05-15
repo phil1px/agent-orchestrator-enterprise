@@ -196,7 +196,41 @@ export const api = {
     fetch(`${API_URL}/vendors/${encodeURIComponent(vendor)}/profile`, {
       cache: "no-store",
     }).then(jsonOrThrow<VendorProfile>),
+
+  agents: () =>
+    fetch(`${API_URL}/agents`, { cache: "no-store" }).then(jsonOrThrow<AgentInfo[]>),
+
+  policies: () =>
+    fetch(`${API_URL}/policies`, { cache: "no-store" }).then(jsonOrThrow<Policy[]>),
 };
+
+// ---------- policies ----------
+
+export interface Policy {
+  policy: string;            // machine name, e.g. "PE_SIGNOFF_OVER_5K"
+  title: string;             // plain-English headline
+  description: string;       // one-paragraph rationale
+  severity: "blocking" | "review";
+  trigger_summary: string;   // pseudo-code rule body
+  owner: string;             // role responsible
+  active: boolean;
+  hit_count: number;
+  last_triggered_at: string | null;
+}
+
+// ---------- agents ----------
+
+export interface AgentInfo {
+  actor: Actor;
+  name: string;
+  role: string;
+  model: string;
+  tools: string;
+  count_today: number;
+  total_actions: number;
+  last_active_at: string | null;
+  status: "online" | "offline";
+}
 
 // ---------- vendors ----------
 
