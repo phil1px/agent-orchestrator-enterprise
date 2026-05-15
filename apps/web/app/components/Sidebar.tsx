@@ -82,15 +82,15 @@ export default function Sidebar() {
     <aside className="flex h-screen w-60 shrink-0 flex-col border-r border-zinc-800 bg-zinc-950">
       {/* Brand */}
       <div className="flex items-center gap-2.5 border-b border-zinc-800 px-4 py-3">
-        {/* Source image is wide; object-cover + object-right crops tightly to
-            the robot's head so it reads at this small size. */}
-        <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md ring-1 ring-zinc-700/60">
+        {/* Square source image (800x800) — object-contain preserves the full
+            robot at the 36px slot. */}
+        <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md bg-zinc-900 ring-1 ring-zinc-700/60">
           <Image
             src="/agent.png"
             alt="AgentOrch logo"
             fill
             sizes="36px"
-            className="object-cover object-right"
+            className="object-contain"
             priority
           />
         </div>
