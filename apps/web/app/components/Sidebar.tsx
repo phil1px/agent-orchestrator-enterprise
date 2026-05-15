@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Activity,
   LayoutDashboard,
   FilePlus2,
   ListChecks,
@@ -81,9 +81,18 @@ export default function Sidebar() {
   return (
     <aside className="flex h-screen w-60 shrink-0 flex-col border-r border-zinc-800 bg-zinc-950">
       {/* Brand */}
-      <div className="flex items-center gap-2.5 border-b border-zinc-800 px-4 py-4">
-        <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-600/30 ring-1 ring-blue-500/50">
-          <Activity className="h-4 w-4 text-blue-300" />
+      <div className="flex items-center gap-2.5 border-b border-zinc-800 px-4 py-3">
+        {/* Source image is wide; object-cover + object-right crops tightly to
+            the robot's head so it reads at this small size. */}
+        <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md ring-1 ring-zinc-700/60">
+          <Image
+            src="/agent.png"
+            alt="AgentOrch logo"
+            fill
+            sizes="36px"
+            className="object-cover object-right"
+            priority
+          />
         </div>
         <div className="min-w-0">
           <div className="text-sm font-semibold text-zinc-100 leading-none">AgentOrch</div>

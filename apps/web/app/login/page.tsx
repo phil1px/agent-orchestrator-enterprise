@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Activity, LogIn, Loader2 } from "lucide-react";
+import { LogIn, Loader2 } from "lucide-react";
 import { api } from "../../lib/api";
 
 const COOKIE_NAME = "session";
@@ -35,17 +36,25 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-zinc-950 p-6 text-zinc-100">
-      <div className="w-full max-w-sm rounded-xl border border-zinc-800 bg-zinc-900/40 p-6 shadow-2xl">
-        {/* Brand */}
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-blue-600/30 ring-1 ring-blue-500/50">
-            <Activity className="h-5 w-5 text-blue-300" />
-          </div>
-          <div>
-            <h1 className="text-base font-semibold leading-none">AgentOrch</h1>
-            <p className="mt-1 text-[11px] text-zinc-500">Meridian Structural Consultants</p>
-          </div>
+      <div className="w-full max-w-sm rounded-xl border border-zinc-800 bg-zinc-900/40 shadow-2xl overflow-hidden">
+        {/* Hero illustration */}
+        <div className="relative h-40 w-full bg-zinc-950">
+          <Image
+            src="/agent.png"
+            alt="AgentOrch"
+            fill
+            sizes="(max-width: 640px) 100vw, 384px"
+            className="object-contain"
+            priority
+          />
         </div>
+
+        <div className="p-6">
+          {/* Brand */}
+          <div className="mb-5">
+            <h1 className="text-lg font-semibold leading-none">AgentOrch</h1>
+            <p className="mt-1.5 text-[11px] text-zinc-500">Meridian Structural Consultants</p>
+          </div>
 
         <h2 className="mb-1 text-sm font-semibold text-zinc-100">Sign in</h2>
         <p className="mb-4 text-[12px] text-zinc-500">
@@ -106,6 +115,7 @@ export default function LoginPage() {
           <div className="mt-1 font-mono">
             demo@meridian.com / demo123
           </div>
+        </div>
         </div>
       </div>
     </main>
