@@ -81,22 +81,22 @@ export default function Sidebar() {
   return (
     <aside className="flex h-screen w-60 shrink-0 flex-col border-r border-zinc-800 bg-zinc-950">
       {/* Brand */}
-      <div className="flex items-center gap-2.5 border-b border-zinc-800 px-4 py-3">
+      <div className="flex items-center gap-3 border-b border-zinc-800 px-4 py-4">
         {/* Square source image (800x800) — object-contain preserves the full
-            robot at the 36px slot. */}
-        <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md bg-zinc-900 ring-1 ring-zinc-700/60">
+            robot at the brand-mark slot. */}
+        <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-zinc-900 ring-1 ring-zinc-700/60">
           <Image
             src="/agent.png"
             alt="AgentOrch logo"
             fill
-            sizes="36px"
+            sizes="48px"
             className="object-contain"
             priority
           />
         </div>
         <div className="min-w-0">
-          <div className="text-sm font-semibold text-zinc-100 leading-none">AgentOrch</div>
-          <div className="mt-1 truncate text-[10px] text-zinc-500">Meridian Structural</div>
+          <div className="text-sm font-semibold text-zinc-100 leading-tight">AgentOrch</div>
+          <div className="mt-0.5 truncate text-[10.5px] text-zinc-500">Meridian Structural</div>
         </div>
       </div>
 
