@@ -393,13 +393,88 @@ def approve_task(task_id: int, payload: ApprovalRequest, background_tasks: Backg
     return _serialize_task(task)
 
 
-@app.get("/audit")
-def audit_log(limit: int = 100):
+def _filter_audit_rows(
+    actor: Optional[str],
+    q: Optional[str],
+    limit: Optional[int],
+) -> list[AuditEntry]:
+    """Apply actor + freetext filters to the audit log. Filters are case-
+    insensitive substring on `reasoning` OR `action`.
+    """
     with Session(engine) as session:
-        rows = session.exec(
-            select(AuditEntry).order_by(AuditEntry.id.desc()).limit(limit)
-        ).all()
+        stmt = select(AuditEntry).order_by(AuditEntry.id.desc())
+        if actor:
+            try:
+                stmt = stmt.where(AuditEntry.actor == Actor(actor))
+            except ValueError:
+                # Unknown actor — return empty rather than 400 so the UI's
+                # dropdown can't accidentally crash the page.
+                return []
+        if limit:
+            stmt = stmt.limit(limit)
+        rows = session.exec(stmt).all()
+
+    if q:
+        needle = q.lower()
+        rows = [
+            r for r in rows
+            if needle in (r.reasoning or "").lower() or needle in (r.action or "").lower()
+        ]
+    return rows
+
+
+@app.get("/audit")
+def audit_log(
+    limit: int = 500,
+    actor: Optional[str] = None,
+    q: Optional[str] = None,
+):
+    rows = _filter_audit_rows(actor=actor, q=q, limit=limit)
     return [_serialize_audit(r) for r in rows]
+
+
+@app.get("/audit/export.csv")
+def audit_log_csv(actor: Optional[str] = None, q: Optional[str] = None):
+    """Streaming CSV download of the (filtered) audit log."""
+    import csv
+    import io
+
+    from fastapi.responses import StreamingResponse
+
+    rows = _filter_audit_rows(actor=actor, q=q, limit=None)
+
+    def gen():
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(
+            ["id", "task_id", "timestamp", "actor", "node", "action", "reasoning", "payload_json"]
+        )
+        yield buf.getvalue()
+        buf.seek(0)
+        buf.truncate(0)
+        for r in rows:
+            writer.writerow(
+                [
+                    r.id,
+                    r.task_id,
+                    r.timestamp.isoformat(),
+                    r.actor.value,
+                    r.node.value,
+                    r.action,
+                    r.reasoning,
+                    json.dumps(r.payload, default=str),
+                ]
+            )
+            yield buf.getvalue()
+            buf.seek(0)
+            buf.truncate(0)
+
+    filename = f"audit-meridian-{datetime.utcnow().strftime('%Y%m%d-%H%M')}.csv"
+    return StreamingResponse(
+        gen(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @app.get("/tasks/{task_id}/stream")

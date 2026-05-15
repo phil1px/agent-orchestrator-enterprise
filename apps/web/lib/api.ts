@@ -169,6 +169,25 @@ export const api = {
 
   metrics: () =>
     fetch(`${API_URL}/metrics`, { cache: "no-store" }).then(jsonOrThrow<Metrics>),
+
+  audit: (opts?: { actor?: Actor | "all"; q?: string; limit?: number }) => {
+    const p = new URLSearchParams();
+    if (opts?.actor && opts.actor !== "all") p.set("actor", opts.actor);
+    if (opts?.q) p.set("q", opts.q);
+    if (opts?.limit != null) p.set("limit", String(opts.limit));
+    const qs = p.toString();
+    return fetch(`${API_URL}/audit${qs ? `?${qs}` : ""}`, { cache: "no-store" }).then(
+      jsonOrThrow<AuditEntry[]>,
+    );
+  },
+
+  auditCsvUrl: (opts?: { actor?: Actor | "all"; q?: string }) => {
+    const p = new URLSearchParams();
+    if (opts?.actor && opts.actor !== "all") p.set("actor", opts.actor);
+    if (opts?.q) p.set("q", opts.q);
+    const qs = p.toString();
+    return `${API_URL}/audit/export.csv${qs ? `?${qs}` : ""}`;
+  },
 };
 
 // ---------- metrics ----------
