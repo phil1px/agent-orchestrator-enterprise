@@ -23,17 +23,18 @@ import WorkflowGraph from "../../components/WorkflowGraph";
 import AgentStream from "../../components/AgentStream";
 import AuditLog from "../../components/AuditLog";
 import ApprovalModal from "../../components/ApprovalModal";
+import { useToast } from "../../components/Toast";
 
 const POLL_INTERVAL_MS = 1000;
 
 export default function DashboardPage() {
+  const toast = useToast();
   const [mounted, setMounted] = useState(false);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
   const [starting, setStarting] = useState<number | null>(null);
   const [healthy, setHealthy] = useState<boolean | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [showApproval, setShowApproval] = useState(false);
 
   const lastTaskIdsRef = useRef<Set<number>>(new Set());
@@ -56,7 +57,6 @@ export default function DashboardPage() {
       setInvoices(invs);
       setTasks(tks);
       setHealthy(true);
-      setError(null);
 
       // auto-select latest task if none selected
       if (selectedTaskId === null && tks.length > 0) {
@@ -70,9 +70,10 @@ export default function DashboardPage() {
         setSelectedTaskId(Math.max(...newIds));
       }
       lastTaskIdsRef.current = currentIds;
-    } catch (e: unknown) {
+    } catch {
+      // Don't toast — polling failures would spam. Sidebar's "API offline"
+      // indicator already covers it.
       setHealthy(false);
-      setError(e instanceof Error ? e.message : String(e));
     }
   }, [selectedTaskId]);
 
@@ -167,13 +168,15 @@ export default function DashboardPage() {
   };
 
   const handleStartInvoice = async (invoiceId: number) => {
+    const inv = invoices.find((i) => i.id === invoiceId);
     setStarting(invoiceId);
     try {
       const newTask = await api.startInvoice(invoiceId);
       setSelectedTaskId(newTask.id);
+      toast.info(`Workflow started for ${inv?.vendor ?? "invoice"} (task #${newTask.id})`);
       await refresh();
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e));
+      toast.error(e instanceof Error ? e.message : String(e));
     } finally {
       setStarting(null);
     }
@@ -197,9 +200,12 @@ export default function DashboardPage() {
       // task IDs, so this doesn't break the "Run again" flow.
       setDismissedTaskIds((prev) => new Set(prev).add(selectedTask.id));
       setShowApproval(false);
+      const verb = decision === "approve" ? "Approved" : decision === "reject" ? "Rejected" : "Submitted";
+      const vendor = selectedTask.vendor ?? `task #${selectedTask.id}`;
+      toast.success(`${verb} ${vendor}${edited ? " with edits" : ""}`);
       await refresh();
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e));
+      toast.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -251,12 +257,6 @@ export default function DashboardPage() {
           </button>
         </div>
       </header>
-
-      {error && (
-        <div className="shrink-0 border-b border-rose-900/50 bg-rose-950/40 px-6 py-2 text-xs text-rose-200">
-          {error}
-        </div>
-      )}
 
       {/* Three-pane body */}
       <div className="grid min-h-0 flex-1 grid-cols-[280px_1fr_360px]">

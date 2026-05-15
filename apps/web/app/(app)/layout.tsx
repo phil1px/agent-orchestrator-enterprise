@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Sidebar from "../components/Sidebar";
+import { ToastProvider } from "../components/Toast";
 
 const SESSION_COOKIE = "session";
 
@@ -15,11 +16,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-zinc-950 text-zinc-100">
-      <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {children}
+    <ToastProvider>
+      <div className="flex h-screen w-screen overflow-hidden bg-zinc-950 text-zinc-100">
+        <Sidebar />
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          {children}
+        </div>
       </div>
-    </div>
+    </ToastProvider>
   );
 }
