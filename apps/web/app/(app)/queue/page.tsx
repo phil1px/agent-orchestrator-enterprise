@@ -191,13 +191,11 @@ export default function DashboardPage() {
         human_note: note,
         edited_payload: edited,
       });
-      // Workflow has resumed — clear any stale dismissal so a future awaiting
-      // state on this same task (re-runs etc.) auto-opens again.
-      setDismissedTaskIds((prev) => {
-        const next = new Set(prev);
-        next.delete(selectedTask.id);
-        return next;
-      });
+      // Mark this task as dismissed so the polling tick doesn't auto-reopen the
+      // modal during the brief window when the backend is still resuming the
+      // graph and `status` is still "awaiting_approval". Re-runs create new
+      // task IDs, so this doesn't break the "Run again" flow.
+      setDismissedTaskIds((prev) => new Set(prev).add(selectedTask.id));
       setShowApproval(false);
       await refresh();
     } catch (e: unknown) {
