@@ -73,6 +73,61 @@ async function jsonOrThrow<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+// ---------- streaming ----------
+
+export interface StreamChunk {
+  actor: Actor;
+  node: WorkflowNode;
+  chunk: string;
+}
+
+export interface StreamHandlers {
+  onToken?: (chunk: StreamChunk) => void;
+  onActive?: (actor: Actor | null) => void;
+  onAudit?: (entry: AuditEntry) => void;
+  onTask?: (snapshot: { status: InvoiceStatus; current_node: WorkflowNode }) => void;
+  onDone?: (info: { status: InvoiceStatus }) => void;
+  onError?: (err: unknown) => void;
+}
+
+/** Open an SSE connection for one task. Returns a closer fn. */
+export function streamTask(taskId: number, handlers: StreamHandlers): () => void {
+  const es = new EventSource(`${API_URL}/tasks/${taskId}/stream`);
+
+  es.addEventListener("token", (e) => {
+    try {
+      handlers.onToken?.(JSON.parse((e as MessageEvent).data));
+    } catch {/* ignore malformed */}
+  });
+  es.addEventListener("active", (e) => {
+    try {
+      const { actor } = JSON.parse((e as MessageEvent).data) as { actor: Actor | null };
+      handlers.onActive?.(actor);
+    } catch {/* ignore */}
+  });
+  es.addEventListener("audit", (e) => {
+    try {
+      handlers.onAudit?.(JSON.parse((e as MessageEvent).data));
+    } catch {/* ignore */}
+  });
+  es.addEventListener("task", (e) => {
+    try {
+      handlers.onTask?.(JSON.parse((e as MessageEvent).data));
+    } catch {/* ignore */}
+  });
+  es.addEventListener("done", (e) => {
+    try {
+      handlers.onDone?.(JSON.parse((e as MessageEvent).data));
+    } catch {/* ignore */}
+    es.close();
+  });
+  es.addEventListener("error", (e) => {
+    handlers.onError?.(e);
+  });
+
+  return () => es.close();
+}
+
 export const api = {
   health: () => fetch(`${API_URL}/health`).then(jsonOrThrow<{ status: string }>),
 

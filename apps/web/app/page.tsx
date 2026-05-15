@@ -9,7 +9,9 @@ import { Activity, RefreshCw } from "lucide-react";
 import {
   api,
   cents,
+  streamTask,
   STATUS_STYLES,
+  type Actor,
   type ApprovalDecision,
   type AuditEntry,
   type Invoice,
@@ -38,6 +40,11 @@ export default function DashboardPage() {
   // Track which awaiting tasks the user has already dismissed without deciding
   // — so we don't keep re-opening the modal on every poll / re-render.
   const [dismissedTaskIds, setDismissedTaskIds] = useState<Set<number>>(new Set());
+
+  // Live streaming state — the agent currently typing and the accumulated text
+  // since the last bubble was finalized into an audit entry.
+  const [liveActor, setLiveActor] = useState<Actor | null>(null);
+  const [liveText, setLiveText] = useState<string>("");
 
   useEffect(() => {
     setMounted(true);
@@ -80,6 +87,51 @@ export default function DashboardPage() {
     () => tasks.find((t) => t.id === selectedTaskId) ?? null,
     [tasks, selectedTaskId],
   );
+
+  // Open an SSE stream for the selected task whenever it's actively running.
+  // Tokens accumulate per-actor; finalized audit entries clear the live bubble.
+  useEffect(() => {
+    const id = selectedTask?.id;
+    const status = selectedTask?.status;
+    if (id == null || (status !== "running" && status !== "pending")) {
+      return;
+    }
+    setLiveActor(null);
+    setLiveText("");
+    const close = streamTask(id, {
+      onActive: (actor) => {
+        // New actor took over — flush prior buffer.
+        if (actor !== null) {
+          setLiveActor(actor);
+          setLiveText("");
+        }
+      },
+      onToken: (chunk) => {
+        setLiveActor(chunk.actor);
+        setLiveText((prev) => prev + chunk.chunk);
+      },
+      onAudit: () => {
+        // The matching audit entry will arrive via the next refresh() — clear
+        // the streaming bubble so we don't double-render the same reasoning.
+        setLiveActor(null);
+        setLiveText("");
+        refresh();
+      },
+      onTask: () => {
+        refresh();
+      },
+      onDone: () => {
+        setLiveActor(null);
+        setLiveText("");
+        refresh();
+      },
+    });
+    return () => {
+      close();
+      setLiveActor(null);
+      setLiveText("");
+    };
+  }, [selectedTask?.id, selectedTask?.status, refresh]);
 
   // Auto-open the modal when a task first becomes awaiting_approval, but
   // never re-open it after the user has explicitly dismissed it for that task.
@@ -264,7 +316,7 @@ export default function DashboardPage() {
               <WorkflowGraph currentNode={currentNode} visited={visited} />
 
               <div className="min-h-0 flex-1">
-                <AgentStream audit={audit} />
+                <AgentStream audit={audit} liveActor={liveActor} liveText={liveText} />
               </div>
             </>
           ) : (

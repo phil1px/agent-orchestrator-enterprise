@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from typing import Any, Optional
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.types import Command
 from pydantic import BaseModel
@@ -26,6 +26,7 @@ from models import (
 )
 from orchestrator import graph
 from seed import seed_if_empty
+import streaming
 
 load_dotenv()
 
@@ -166,12 +167,34 @@ def create_invoice(payload: CreateInvoiceRequest):
     return {"id": invoice.id, "status": invoice.status.value}
 
 
+def _run_graph(initial_state: dict[str, Any], task_id: int) -> None:
+    """Run the LangGraph workflow in a worker thread so /start can return
+    immediately and /stream can emit tokens as they arrive."""
+    config = {"configurable": {"thread_id": str(task_id)}}
+    try:
+        graph.invoke(initial_state, config=config)
+    except Exception as e:  # noqa: BLE001 — surface errors but don't crash the worker
+        print(f"[graph error task={task_id}] {e}")
+
+
+def _resume_graph(task_id: int, resume_value: dict[str, Any]) -> None:
+    config = {"configurable": {"thread_id": str(task_id)}}
+    try:
+        graph.invoke(Command(resume=resume_value), config=config)
+    except Exception as e:  # noqa: BLE001
+        print(f"[graph resume error task={task_id}] {e}")
+
+
 @app.post("/invoices/{invoice_id}/start")
-def start_workflow(invoice_id: int):
+def start_workflow(invoice_id: int, background_tasks: BackgroundTasks):
     initial_state = _start_task_for(invoice_id)
     task_id = initial_state["task_id"]
-    config = {"configurable": {"thread_id": str(task_id)}}
-    graph.invoke(initial_state, config=config)
+
+    # Reset any leftover stream buffer from a prior run on this task_id
+    streaming.clear(task_id)
+    # Run the graph in the background — return the task immediately so the
+    # frontend can open the SSE stream and watch tokens land in real time.
+    background_tasks.add_task(_run_graph, initial_state, task_id)
 
     with Session(engine) as session:
         task = session.get(Task, task_id)
@@ -195,7 +218,7 @@ def get_task(task_id: int):
 
 
 @app.post("/tasks/{task_id}/approve")
-def approve_task(task_id: int, payload: ApprovalRequest):
+def approve_task(task_id: int, payload: ApprovalRequest, background_tasks: BackgroundTasks):
     with Session(engine) as session:
         task = session.get(Task, task_id)
         if task is None:
@@ -212,16 +235,16 @@ def approve_task(task_id: int, payload: ApprovalRequest):
         session.add(approval)
         session.commit()
 
-    config = {"configurable": {"thread_id": str(task_id)}}
-    graph.invoke(
-        Command(
-            resume={
-                "decision": payload.decision.value,
-                "human_note": payload.human_note,
-                "edited_payload": payload.edited_payload,
-            }
-        ),
-        config=config,
+    # Resume the graph in the background so the SSE stream can render any
+    # finance-side narrative tokens that the resumed run emits.
+    background_tasks.add_task(
+        _resume_graph,
+        task_id,
+        {
+            "decision": payload.decision.value,
+            "human_note": payload.human_note,
+            "edited_payload": payload.edited_payload,
+        },
     )
 
     with Session(engine) as session:
@@ -240,18 +263,38 @@ def audit_log(limit: int = 100):
 
 @app.get("/tasks/{task_id}/stream")
 async def stream_task(task_id: int):
-    """Poll-based SSE: emit a snapshot whenever audit count or status changes.
+    """SSE: emit `token`, `audit`, `task`, and `done` events as the workflow runs.
 
-    Simpler than wiring LangGraph's streaming through the persistence layer, and
-    completely sufficient for the demo (each agent step lands as an audit entry).
+    `token`  — each chunk pushed by the StreamCapture callback while an LLM is
+               actively generating the agent's narrative pass.
+    `audit`  — a finalized audit row (after the structured-output call lands).
+    `task`   — task-level status / current_node changes.
+    `done`   — workflow reached the DONE node (or paused for human approval).
+
+    The frontend uses tokens for the live "typing" bubble and treats the
+    matching audit entry as the canonical record once it arrives.
     """
+
+    POLL_S = 0.1  # 10 Hz — fast enough to feel like real-time typing
 
     async def event_gen():
         last_audit_id = -1
         last_status: Optional[str] = None
         last_node: Optional[str] = None
+        token_cursor = 0
+        last_active_actor: Optional[str] = None
 
         while True:
+            # ---- tokens (in-memory buffer, populated by StreamCapture) ----
+            chunks, token_cursor = streaming.get_chunks_after(task_id, token_cursor)
+            for c in chunks:
+                yield {"event": "token", "data": json.dumps(c)}
+            active = streaming.get_active_actor(task_id)
+            if active != last_active_actor:
+                yield {"event": "active", "data": json.dumps({"actor": active})}
+                last_active_actor = active
+
+            # ---- audit + task state (DB-backed) ----
             with Session(engine) as session:
                 task = session.get(Task, task_id)
                 if task is None:
@@ -282,10 +325,21 @@ async def stream_task(task_id: int):
                 last_status = task.status.value
                 last_node = task.current_node.value
 
-            if task.current_node == WorkflowNode.DONE:
+            # Terminal: workflow is done OR paused for human approval. In the
+            # latter case the SSE closes; the frontend re-opens it after the
+            # user submits a decision.
+            terminal = task.current_node == WorkflowNode.DONE or task.status == InvoiceStatus.AWAITING_APPROVAL
+            if terminal:
+                # Drain any remaining tokens that arrived between the last poll
+                # and now (the LLM call for finance.draft may finish a tick
+                # after the task status flips to AWAITING_APPROVAL).
+                await asyncio.sleep(POLL_S)
+                tail_chunks, _ = streaming.get_chunks_after(task_id, token_cursor)
+                for c in tail_chunks:
+                    yield {"event": "token", "data": json.dumps(c)}
                 yield {"event": "done", "data": json.dumps({"status": task.status.value})}
                 return
 
-            await asyncio.sleep(0.5)
+            await asyncio.sleep(POLL_S)
 
     return EventSourceResponse(event_gen())

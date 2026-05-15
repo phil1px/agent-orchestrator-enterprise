@@ -1,10 +1,11 @@
 """Intake agent: parse raw invoice text into structured line items + totals."""
 from typing import Any
 
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
-from agents.llm import get_llm
+from agents.llm import get_llm, get_streaming_llm
 
 SYSTEM_PROMPT = """You are an Intake Agent for a US building-industry consulting firm.
 You receive raw subcontractor invoice text and extract structured data.
@@ -47,7 +48,31 @@ class IntakeResult(BaseModel):
     )
 
 
-def run(invoice_text: str) -> dict[str, Any]:
+NARRATIVE_PROMPT = """Briefly narrate (2-4 short sentences) what you're about
+to do as you read this invoice: identify the vendor and project, scan the line
+items, and check whether the printed total matches the math. Speak in first
+person ("I see…", "I'm checking…"). Do not output JSON. Do not produce a final
+verdict — that comes from the structured pass that follows."""
+
+
+def run(
+    invoice_text: str,
+    stream_callbacks: list[BaseCallbackHandler] | None = None,
+) -> dict[str, Any]:
+    # Narrative pass: streams to the UI in real time so the agent feels "alive".
+    # Its text becomes the audit reasoning, so what the user sees being typed
+    # IS what lands in the audit log.
+    narrative = ""
+    if stream_callbacks:
+        stream_llm = get_streaming_llm(stream_callbacks)
+        msg = stream_llm.invoke(
+            [
+                SystemMessage(content=NARRATIVE_PROMPT),
+                HumanMessage(content=f"Invoice text:\n\n{invoice_text}"),
+            ]
+        )
+        narrative = (msg.content or "").strip() if hasattr(msg, "content") else str(msg)
+
     llm = get_llm().with_structured_output(IntakeResult)
     result: IntakeResult = llm.invoke(
         [
@@ -56,18 +81,24 @@ def run(invoice_text: str) -> dict[str, Any]:
         ]
     )
     mismatch = abs(result.stated_total_cents - result.subtotal_cents)
-    parts = [
+    summary_parts = [
         f"Extracted {len(result.line_items)} line items summing to ${result.subtotal_cents/100:,.2f}.",
         f"Document states total of ${result.stated_total_cents/100:,.2f}.",
     ]
     if mismatch > 100:
-        parts.append(
+        summary_parts.append(
             f"NOTE: stated total differs from the sum of items by ${mismatch/100:,.2f} — flagging for downstream review."
         )
     if result.extraction_notes:
-        parts.append(f"Notes: {result.extraction_notes}")
+        summary_parts.append(f"Notes: {result.extraction_notes}")
+
+    summary = " ".join(summary_parts)
+    # Combine narrative (if streamed) with the deterministic summary. The
+    # narrative is what appeared token-by-token; the summary anchors the
+    # numbers.
+    reasoning = f"{narrative}\n\n{summary}" if narrative else summary
 
     return {
         "extracted": result.model_dump(),
-        "reasoning": " ".join(parts),
+        "reasoning": reasoning,
     }

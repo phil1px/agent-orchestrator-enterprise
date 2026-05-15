@@ -6,10 +6,11 @@ testable, narrative must be readable.
 """
 from typing import Any
 
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
-from agents.llm import get_llm
+from agents.llm import get_llm, get_streaming_llm
 
 PE_SIGNOFF_THRESHOLD_CENTS = 500_000  # $5,000
 SUBTOTAL_MISMATCH_TOLERANCE_CENTS = 100  # $1.00 — anything beyond this is a real discrepancy
@@ -92,8 +93,35 @@ def _evaluate_policy(extracted: dict[str, Any], w9_on_file: bool) -> dict[str, A
     }
 
 
-def run(extracted: dict[str, Any], w9_on_file: bool) -> dict[str, Any]:
+NARRATIVE_PROMPT = """Briefly narrate (2-4 short sentences) what you're about
+to do as you apply policy to this invoice: name the rules you're checking,
+flag any concerns, and indicate whether you'll need a human. Speak in first
+person ("I'll check…", "I notice…"). Do not output JSON. Do not invent rules
+beyond the deterministic findings you'll be given."""
+
+
+def run(
+    extracted: dict[str, Any],
+    w9_on_file: bool,
+    stream_callbacks: list[BaseCallbackHandler] | None = None,
+) -> dict[str, Any]:
     policy = _evaluate_policy(extracted, w9_on_file)
+
+    narrative = ""
+    if stream_callbacks:
+        stream_llm = get_streaming_llm(stream_callbacks)
+        msg = stream_llm.invoke(
+            [
+                SystemMessage(content=NARRATIVE_PROMPT),
+                HumanMessage(
+                    content=(
+                        f"Extracted invoice data:\n{extracted}\n\n"
+                        f"Deterministic findings:\n{policy['findings']}"
+                    )
+                ),
+            ]
+        )
+        narrative = (msg.content or "").strip() if hasattr(msg, "content") else str(msg)
 
     llm = get_llm().with_structured_output(ComplianceJustification)
     result: ComplianceJustification = llm.invoke(
@@ -108,10 +136,14 @@ def run(extracted: dict[str, Any], w9_on_file: bool) -> dict[str, Any]:
         ]
     )
 
+    reasoning = (
+        f"{narrative}\n\n{result.justification}" if narrative else result.justification
+    )
+
     return {
         "compliance": {
             **policy,
             "justification": result.justification,
         },
-        "reasoning": result.justification,
+        "reasoning": reasoning,
     }

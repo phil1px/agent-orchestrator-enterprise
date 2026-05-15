@@ -9,9 +9,14 @@ Flow:
 The graph is checkpointed so we can pause at human_review and resume after the
 user submits an approval.
 """
+import threading
+import time
+from collections import defaultdict
 from datetime import datetime
 from typing import Annotated, Any, TypedDict
+from uuid import uuid4
 
+from langchain_core.callbacks import BaseCallbackHandler
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
@@ -20,6 +25,7 @@ from sqlmodel import Session
 from agents import compliance, finance, intake
 from db import engine
 from models import Actor, AuditEntry, InvoiceStatus, Task, WorkflowNode
+from streaming import StreamCapture
 
 
 def _merge(_left: dict | None, right: dict | None) -> dict:
@@ -112,7 +118,8 @@ def intake_node(state: WorkflowState) -> WorkflowState:
     task_id = state["task_id"]
     _update_task(task_id, current_node=WorkflowNode.INTAKE, status=InvoiceStatus.RUNNING)
 
-    result = intake.run(state["invoice_text"])
+    capture = StreamCapture(task_id, actor="intake_agent", node="intake")
+    result = intake.run(state["invoice_text"], stream_callbacks=[capture])
     audit = _persist_audit(
         task_id,
         Actor.INTAKE_AGENT,
@@ -128,7 +135,8 @@ def compliance_node(state: WorkflowState) -> WorkflowState:
     task_id = state["task_id"]
     _update_task(task_id, current_node=WorkflowNode.COMPLIANCE, status=InvoiceStatus.RUNNING)
 
-    result = compliance.run(state["extracted"], state["w9_on_file"])
+    capture = StreamCapture(task_id, actor="compliance_agent", node="compliance")
+    result = compliance.run(state["extracted"], state["w9_on_file"], stream_callbacks=[capture])
     audit = _persist_audit(
         task_id,
         Actor.COMPLIANCE_AGENT,
@@ -152,11 +160,14 @@ def enter_review_node(state: WorkflowState) -> WorkflowState:
 
     # Pre-draft the payment so the human can review and edit it in the modal
     # before approving. The same draft is reused by finance_node — we don't
-    # call the LLM twice.
+    # call the LLM twice. Stream the narrative so the user sees Finance
+    # "thinking" before the modal opens.
+    capture = StreamCapture(task_id, actor="finance_agent", node="human_review")
     proposed_payment = finance.draft(
         vendor=state["vendor"],
         extracted=state["extracted"],
         compliance=state.get("compliance_result", {}),
+        stream_callbacks=[capture],
     )
     _patch_task_state(task_id, {"proposed_payment": proposed_payment})
 
@@ -210,12 +221,22 @@ def finance_node(state: WorkflowState) -> WorkflowState:
     human_edits = (state.get("human_decision") or {}).get("edited_payload")
     proposed = state.get("proposed_payment")  # pre-drafted in enter_review_node, if any
 
+    # Only stream the narrative when we're actually drafting fresh (auto-approve
+    # path). When `proposed` is present, the user already watched it stream in
+    # enter_review_node — re-streaming would feel duplicated.
+    capture = (
+        [StreamCapture(task_id, actor="finance_agent", node="finance")]
+        if proposed is None
+        else None
+    )
+
     result = finance.run(
         vendor=state["vendor"],
         extracted=state["extracted"],
         compliance=state.get("compliance_result", {}),
         human_edits=human_edits,
         proposed=proposed,
+        stream_callbacks=capture,
     )
 
     edited = bool(human_edits)
