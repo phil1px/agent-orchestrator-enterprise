@@ -23,3 +23,7 @@ services:
         value: llama-3.3-70b-versatile
       - key: DATABASE_URL
         value: sqlite:///./demo.db
+      # Pin Python — Render defaults to 3.13, where SQLModel 0.0.22 and a few
+      # of our other deps still lack pre-built wheels and fail to compile.
+      - key: PYTHON_VERSION
+        value: "3.11.10"
