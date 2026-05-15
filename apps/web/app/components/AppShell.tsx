@@ -1,0 +1,200 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  AppBar,
+  Box,
+  Drawer,
+  Stack,
+  Toolbar,
+  Typography,
+  useMediaQuery,
+  IconButton,
+  type Theme,
+} from "@mui/material";
+import MenuIcon from "@mui/icons-material/Menu";
+import HubIcon from "@mui/icons-material/Hub";
+import CircleIcon from "@mui/icons-material/Circle";
+import SidebarNav from "./SidebarNav";
+import UserMenu from "./UserMenu";
+import { api } from "../../lib/api";
+
+const DRAWER_WIDTH = 260;
+
+export default function AppShell({ children }: { children: React.ReactNode }) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [healthy, setHealthy] = useState<boolean | null>(null);
+  const upLg = useMediaQuery((t: Theme) => t.breakpoints.up("lg"));
+  // Mount-gate to dodge Dark Reader / Grammarly hydration mismatches —
+  // they inject CSS variables onto MuiPaper before React hydrates.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // API health badge in the AppBar — same poll as the old sidebar
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      try {
+        await api.health();
+        if (alive) setHealthy(true);
+      } catch {
+        if (alive) setHealthy(false);
+      }
+    };
+    tick();
+    const id = setInterval(tick, 4000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, []);
+
+  const drawerContent = (
+    <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
+      {/* Brand */}
+      <Toolbar sx={{ px: 2, gap: 1.25, minHeight: 64 }}>
+        <Box
+          sx={{
+            width: 32,
+            height: 32,
+            borderRadius: 1.25,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            bgcolor: "primary.main",
+            color: "primary.contrastText",
+          }}
+        >
+          <HubIcon fontSize="small" />
+        </Box>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="body2" fontWeight={700} sx={{ lineHeight: 1.2 }}>
+            AgentOrch
+          </Typography>
+          <Typography variant="caption" sx={{ color: "text.secondary" }} noWrap>
+            Meridian Structural
+          </Typography>
+        </Box>
+      </Toolbar>
+      <Box sx={{ borderBottom: "1px solid", borderColor: "divider" }} />
+      <SidebarNav />
+    </Box>
+  );
+
+  if (!mounted) {
+    // SSR placeholder — same overall dimensions so layout doesn't shift on mount.
+    return <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }} aria-hidden />;
+  }
+
+  return (
+    <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "background.default" }}>
+      {/* AppBar — sits above the Drawer */}
+      <AppBar
+        position="fixed"
+        sx={{ zIndex: (t) => t.zIndex.drawer + 1, ml: { lg: `${DRAWER_WIDTH}px` } }}
+      >
+        <Toolbar sx={{ gap: 1.5, minHeight: 64 }}>
+          <IconButton
+            edge="start"
+            color="inherit"
+            onClick={() => setMobileOpen((v) => !v)}
+            sx={{ display: { lg: "none" } }}
+            aria-label="Toggle navigation"
+          >
+            <MenuIcon />
+          </IconButton>
+
+          {/* Spacer pushes user menu to the right */}
+          <Box sx={{ flex: 1 }} />
+
+          <Stack
+            direction="row"
+            alignItems="center"
+            spacing={0.75}
+            sx={{
+              px: 1.5,
+              py: 0.5,
+              borderRadius: 999,
+              bgcolor: healthy === false ? "error.dark" : healthy ? "success.dark" : "action.hover",
+              color: "common.white",
+              opacity: 0.9,
+            }}
+          >
+            <CircleIcon sx={{ fontSize: 8 }} />
+            <Typography variant="caption" sx={{ fontWeight: 600 }}>
+              {healthy === false ? "API offline" : healthy ? "API online" : "Connecting…"}
+            </Typography>
+          </Stack>
+
+          <UserMenu />
+        </Toolbar>
+      </AppBar>
+
+      {/* Persistent Drawer on desktop, temporary on mobile */}
+      <Box
+        component="nav"
+        sx={{ width: { lg: DRAWER_WIDTH }, flexShrink: { lg: 0 } }}
+        aria-label="Sidebar navigation"
+      >
+        {upLg ? (
+          <Drawer
+            variant="permanent"
+            open
+            sx={{
+              "& .MuiDrawer-paper": {
+                width: DRAWER_WIDTH,
+                boxSizing: "border-box",
+              },
+            }}
+          >
+            {drawerContent}
+          </Drawer>
+        ) : (
+          <Drawer
+            variant="temporary"
+            open={mobileOpen}
+            onClose={() => setMobileOpen(false)}
+            ModalProps={{ keepMounted: true }}
+            sx={{
+              "& .MuiDrawer-paper": {
+                width: DRAWER_WIDTH,
+                boxSizing: "border-box",
+              },
+            }}
+          >
+            {drawerContent}
+          </Drawer>
+        )}
+      </Box>
+
+      {/* Content area — explicit 100vh so existing pages using h-full / h-screen
+          inherit a real pixel height through the chain. */}
+      <Box
+        component="main"
+        sx={{
+          flexGrow: 1,
+          minWidth: 0,
+          width: { lg: `calc(100% - ${DRAWER_WIDTH}px)` },
+          height: "100vh",
+          display: "flex",
+          flexDirection: "column",
+        }}
+      >
+        <Toolbar />
+        <Box
+          sx={{
+            flex: 1,
+            minHeight: 0,
+            height: "100%",
+            display: "flex",
+            flexDirection: "column",
+          }}
+        >
+          {children}
+        </Box>
+      </Box>
+    </Box>
+  );
+}
