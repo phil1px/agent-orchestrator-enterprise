@@ -34,6 +34,13 @@ export default function Sidebar() {
   const pathname = usePathname();
   const [awaitingCount, setAwaitingCount] = useState<number>(0);
   const [healthy, setHealthy] = useState<boolean | null>(null);
+  // Mount-gate: SSR emits an empty shell so browser extensions (Dark Reader,
+  // Grammarly, etc.) can't poison the SVG icons before React hydrates.
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -56,6 +63,17 @@ export default function Sidebar() {
   }, []);
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
+
+  if (!mounted) {
+    // Reserve the same width so the layout doesn't shift when the real
+    // sidebar mounts a tick later.
+    return (
+      <aside
+        className="flex h-screen w-60 shrink-0 flex-col border-r border-zinc-800 bg-zinc-950"
+        aria-hidden
+      />
+    );
+  }
 
   return (
     <aside className="flex h-screen w-60 shrink-0 flex-col border-r border-zinc-800 bg-zinc-950">
@@ -148,7 +166,17 @@ export default function Sidebar() {
           </div>
           <button
             type="button"
-            title="Sign out (coming after M2)"
+            title="Sign out"
+            onClick={async () => {
+              try {
+                await api.logout();
+              } catch {
+                /* ignore — we still want to clear the local session */
+              }
+              // Expire the cookie immediately and bounce to /login
+              document.cookie = "session=; path=/; max-age=0; samesite=lax";
+              window.location.href = "/login";
+            }}
             className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200"
           >
             <LogOut className="h-3.5 w-3.5" />

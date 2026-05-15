@@ -156,6 +156,16 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }).then(jsonOrThrow<Task>),
+
+  login: (email: string, password: string) =>
+    fetch(`${API_URL}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    }).then(jsonOrThrow<{ ok: boolean; session: string; user: { email: string } }>),
+
+  logout: () =>
+    fetch(`${API_URL}/auth/logout`, { method: "POST" }).then(jsonOrThrow<{ ok: boolean }>),
 };
 
 // ---------- formatting helpers ----------

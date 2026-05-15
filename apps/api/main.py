@@ -74,6 +74,35 @@ class StartFromInvoiceRequest(BaseModel):
     invoice_id: int
 
 
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+# ---------- demo auth ----------
+# Hardcoded single-user demo gate. Production would swap this for JWTs over a
+# real users table — but for the proposal demo, a single approver is enough
+# and keeps the auth surface ~10 lines.
+
+DEMO_EMAIL = "demo@meridian.com"
+DEMO_PASSWORD = "demo123"
+DEMO_SESSION_TOKEN = "demo-session"
+
+
+@app.post("/auth/login")
+def auth_login(payload: LoginRequest):
+    if payload.email.strip().lower() != DEMO_EMAIL or payload.password != DEMO_PASSWORD:
+        raise HTTPException(401, "Invalid credentials")
+    return {"ok": True, "session": DEMO_SESSION_TOKEN, "user": {"email": DEMO_EMAIL}}
+
+
+@app.post("/auth/logout")
+def auth_logout():
+    # Cookie clearing happens client-side; this endpoint exists so the frontend
+    # has a real audit-able sign-out call to make.
+    return {"ok": True}
+
+
 # ---------- helpers ----------
 
 def _serialize_audit(entry: AuditEntry) -> dict[str, Any]:
