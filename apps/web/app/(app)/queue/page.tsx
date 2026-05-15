@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 
 // Skip SSR entirely so the initial HTML is empty — that way browser extensions
 // (Dark Reader, Grammarly, etc.) can't introduce hydration mismatches by
@@ -17,12 +17,12 @@ import {
   type Invoice,
   type Task,
   type WorkflowNode,
-} from "../lib/api";
-import Queue from "./components/Queue";
-import WorkflowGraph from "./components/WorkflowGraph";
-import AgentStream from "./components/AgentStream";
-import AuditLog from "./components/AuditLog";
-import ApprovalModal from "./components/ApprovalModal";
+} from "../../../lib/api";
+import Queue from "../../components/Queue";
+import WorkflowGraph from "../../components/WorkflowGraph";
+import AgentStream from "../../components/AgentStream";
+import AuditLog from "../../components/AuditLog";
+import ApprovalModal from "../../components/ApprovalModal";
 
 const POLL_INTERVAL_MS = 1000;
 
@@ -219,19 +219,14 @@ export default function DashboardPage() {
   }
 
   return (
-    <main className="flex h-screen flex-col">
-      {/* Header */}
+    <main className="flex h-full flex-col">
+      {/* Page header — sidebar handles brand, this is the page identity */}
       <header className="flex shrink-0 items-center justify-between border-b border-zinc-800 bg-zinc-950 px-6 py-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-600/30 ring-1 ring-blue-500/50">
-            <Activity className="h-4 w-4 text-blue-300" />
-          </div>
-          <div>
-            <h1 className="text-sm font-semibold text-zinc-100">Agent Orchestrator</h1>
-            <p className="text-[11px] text-zinc-500">
-              Meridian Structural Consultants — Subcontractor Invoice Workflow
-            </p>
-          </div>
+        <div>
+          <h1 className="text-base font-semibold text-zinc-100">Queue</h1>
+          <p className="text-[11px] text-zinc-500">
+            Live workflow view — agents collaborating on subcontractor invoices
+          </p>
         </div>
         <div className="flex items-center gap-3 text-xs">
           <span
