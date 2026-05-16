@@ -2,15 +2,24 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { LogIn, Loader2 } from "lucide-react";
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
+import LoginIcon from "@mui/icons-material/Login";
 import { api } from "../../lib/api";
+import MuiThemeRegistry from "../components/MuiThemeRegistry";
 
 const COOKIE_NAME = "session";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
-export default function LoginPage() {
-  const router = useRouter();
+function LoginForm() {
   const [email, setEmail] = useState("demo@meridian.com");
   const [password, setPassword] = useState("demo123");
   const [submitting, setSubmitting] = useState(false);
@@ -22,10 +31,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const result = await api.login(email, password);
-      // Set the session cookie client-side. Server (App Router layout) reads
-      // it on the next request to gate /(app) routes.
       document.cookie = `${COOKIE_NAME}=${result.session}; path=/; max-age=${COOKIE_MAX_AGE}; samesite=lax`;
-      // Hard navigation so the server-side auth gate runs fresh
       window.location.href = "/dashboard";
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -35,89 +41,141 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-zinc-950 p-6 text-zinc-100">
-      <div className="w-full max-w-sm rounded-xl border border-zinc-800 bg-zinc-900/40 shadow-2xl overflow-hidden">
+    <Box
+      sx={{
+        minHeight: "100vh",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        bgcolor: "background.default",
+        p: 3,
+      }}
+    >
+      <Paper
+        elevation={6}
+        sx={{
+          width: "100%",
+          maxWidth: 400,
+          overflow: "hidden",
+          borderRadius: 2,
+        }}
+      >
         {/* Hero illustration */}
-        <div className="relative h-40 w-full bg-zinc-950">
+        <Box
+          sx={{
+            position: "relative",
+            height: 160,
+            width: "100%",
+            bgcolor: "background.default",
+          }}
+        >
           <Image
             src="/agent.png"
             alt="AgentOrch"
             fill
-            sizes="(max-width: 640px) 100vw, 384px"
-            className="object-contain"
+            sizes="(max-width: 640px) 100vw, 400px"
+            style={{ objectFit: "contain" }}
             priority
           />
-        </div>
+        </Box>
 
-        <div className="p-6">
-          {/* Brand */}
-          <div className="mb-5">
-            <h1 className="text-lg font-semibold leading-none">AgentOrch</h1>
-            <p className="mt-1.5 text-[11px] text-zinc-500">Meridian Structural Consultants</p>
-          </div>
+        <Box sx={{ p: 3 }}>
+          <Box sx={{ mb: 2.5 }}>
+            <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1, fontSize: "1.05rem" }}>
+              AgentOrch
+            </Typography>
+            <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 0.5 }}>
+              Meridian Structural Consultants
+            </Typography>
+          </Box>
 
-        <h2 className="mb-1 text-sm font-semibold text-zinc-100">Sign in</h2>
-        <p className="mb-4 text-[12px] text-zinc-500">
-          Use the demo credentials below - no account creation needed.
-        </p>
+          <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
+            Sign in
+          </Typography>
+          <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 2 }}>
+            Use the demo credentials below — no account creation needed.
+          </Typography>
 
-        <form onSubmit={onSubmit} className="space-y-3">
-          <label className="block">
-            <span className="text-[11px] uppercase tracking-wider text-zinc-500">Email</span>
-            <input
+          <Stack component="form" onSubmit={onSubmit} spacing={2}>
+            <TextField
+              label="Email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
               autoComplete="username"
-              className="mt-1 w-full rounded border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-blue-500"
+              size="small"
+              fullWidth
             />
-          </label>
-          <label className="block">
-            <span className="text-[11px] uppercase tracking-wider text-zinc-500">Password</span>
-            <input
+            <TextField
+              label="Password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
               autoComplete="current-password"
-              className="mt-1 w-full rounded border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-blue-500"
+              size="small"
+              fullWidth
             />
-          </label>
 
-          {error && (
-            <div className="rounded border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-[12px] text-rose-200">
-              {error}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="inline-flex w-full items-center justify-center gap-2 rounded bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-60"
-          >
-            {submitting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Signing in…
-              </>
-            ) : (
-              <>
-                <LogIn className="h-4 w-4" />
-                Sign in
-              </>
+            {error && (
+              <Alert severity="error" sx={{ py: 0.5 }}>
+                {error}
+              </Alert>
             )}
-          </button>
-        </form>
 
-        <div className="mt-4 rounded border border-zinc-800 bg-zinc-950 p-3 text-[11px] text-zinc-400">
-          <div className="font-semibold text-zinc-300">Demo credentials</div>
-          <div className="mt-1 font-mono">
-            demo@meridian.com / demo123
-          </div>
-        </div>
-        </div>
-      </div>
-    </main>
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={submitting}
+              fullWidth
+              startIcon={
+                submitting ? (
+                  <CircularProgress size={16} color="inherit" />
+                ) : (
+                  <LoginIcon sx={{ fontSize: 18 }} />
+                )
+              }
+            >
+              {submitting ? "Signing in…" : "Sign in"}
+            </Button>
+          </Stack>
+
+          <Box
+            sx={{
+              mt: 2.5,
+              p: 1.5,
+              border: "1px solid",
+              borderColor: "divider",
+              borderRadius: 1,
+              bgcolor: "background.default",
+            }}
+          >
+            <Typography variant="caption" sx={{ fontWeight: 600, color: "text.primary" }}>
+              Demo credentials
+            </Typography>
+            <Typography
+              variant="caption"
+              sx={{
+                display: "block",
+                mt: 0.5,
+                fontFamily: "var(--font-geist-mono)",
+                color: "text.secondary",
+              }}
+            >
+              demo@meridian.com / demo123
+            </Typography>
+          </Box>
+        </Box>
+      </Paper>
+    </Box>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <MuiThemeRegistry>
+      <LoginForm />
+    </MuiThemeRegistry>
   );
 }
