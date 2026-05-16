@@ -1,8 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bot, Cpu, Wrench, Plus } from "lucide-react";
-import { api, ACTOR_COLOR, type AgentInfo } from "../../../lib/api";
+import {
+  Alert,
+  Avatar,
+  Box,
+  Card,
+  CardContent,
+  Divider,
+  Stack,
+  Typography,
+  useTheme,
+} from "@mui/material";
+import SmartToyIcon from "@mui/icons-material/SmartToy";
+import MemoryIcon from "@mui/icons-material/Memory";
+import BuildIcon from "@mui/icons-material/Build";
+import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
+import { api, ACTOR_CHIP_COLOR, type AgentInfo } from "../../../lib/api";
+import PageHeader from "../../components/PageHeader";
 
 const POLL_MS = 5000;
 
@@ -17,6 +32,115 @@ function ago(iso: string | null): string {
   const hr = Math.floor(min / 60);
   if (hr < 24) return `${hr}h ago`;
   return `${Math.floor(hr / 24)}d ago`;
+}
+
+function AgentCard({ a }: { a: AgentInfo }) {
+  const theme = useTheme();
+  const palette = ACTOR_CHIP_COLOR[a.actor];
+  // theme.palette.X.main where X is the chip-color name (or grey for default)
+  const accent =
+    palette === "default"
+      ? theme.palette.grey[600]
+      : (theme.palette[palette as Exclude<typeof palette, "default">]?.main ?? theme.palette.primary.main);
+
+  return (
+    <Card sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
+      <CardContent sx={{ flex: 1, display: "flex", flexDirection: "column", p: 2.5 }}>
+        {/* Header */}
+        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
+          <Stack direction="row" alignItems="center" spacing={1.25}>
+            <Avatar
+              variant="rounded"
+              sx={{ bgcolor: accent, color: "common.white", width: 36, height: 36 }}
+            >
+              <SmartToyIcon fontSize="small" />
+            </Avatar>
+            <Box>
+              <Typography variant="body2" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
+                {a.name}
+              </Typography>
+              <Typography
+                variant="caption"
+                sx={{ fontFamily: "var(--font-geist-mono)", color: "text.secondary", display: "block", mt: 0.25 }}
+              >
+                {a.actor}
+              </Typography>
+            </Box>
+          </Stack>
+          <Stack direction="row" alignItems="center" spacing={0.75}>
+            <Box
+              sx={{
+                width: 6,
+                height: 6,
+                borderRadius: "50%",
+                bgcolor: "success.main",
+                animation: "pulse 1.6s ease-in-out infinite",
+                "@keyframes pulse": {
+                  "0%, 100%": { opacity: 1 },
+                  "50%": { opacity: 0.4 },
+                },
+              }}
+            />
+            <Typography variant="caption" sx={{ color: "success.main", fontWeight: 600 }}>
+              {a.status}
+            </Typography>
+          </Stack>
+        </Stack>
+
+        <Typography variant="body2" sx={{ color: "text.primary", lineHeight: 1.5, mb: 2 }}>
+          {a.role}
+        </Typography>
+
+        <Stack spacing={0.75} sx={{ mb: 2 }}>
+          <Stack direction="row" spacing={1} alignItems="flex-start">
+            <MemoryIcon sx={{ fontSize: 14, mt: 0.25, color: "text.secondary" }} />
+            <Typography
+              variant="caption"
+              sx={{ fontFamily: "var(--font-geist-mono)", color: "text.secondary" }}
+            >
+              {a.model}
+            </Typography>
+          </Stack>
+          <Stack direction="row" spacing={1} alignItems="flex-start">
+            <BuildIcon sx={{ fontSize: 14, mt: 0.25, color: "text.secondary" }} />
+            <Typography
+              variant="caption"
+              sx={{
+                fontFamily: "var(--font-geist-mono)",
+                color: "text.secondary",
+                wordBreak: "break-all",
+              }}
+            >
+              {a.tools}
+            </Typography>
+          </Stack>
+        </Stack>
+
+        <Divider sx={{ mt: "auto" }} />
+        <Stack direction="row" spacing={3} sx={{ pt: 1.5 }}>
+          <Box>
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              Today
+            </Typography>
+            <Typography variant="h6" sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+              {a.count_today}
+            </Typography>
+          </Box>
+          <Box>
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              Lifetime
+            </Typography>
+            <Typography variant="h6" sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+              {a.total_actions}
+            </Typography>
+          </Box>
+        </Stack>
+        <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 1 }}>
+          Last active {ago(a.last_active_at)}
+        </Typography>
+      </CardContent>
+    </Card>
+  );
 }
 
 export default function AgentsPage() {
@@ -51,104 +175,88 @@ export default function AgentsPage() {
   }, [mounted]);
 
   if (!mounted) {
-    return <main className="flex h-full items-center justify-center text-zinc-500 text-sm">Loading agents…</main>;
+    return (
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", flex: 1 }}>
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          Loading agents…
+        </Typography>
+      </Box>
+    );
   }
 
   return (
-    <main className="flex h-full flex-col overflow-hidden">
-      <header className="border-b border-zinc-800 px-6 py-4">
-        <h1 className="text-base font-semibold text-zinc-100">Agents</h1>
-        <p className="text-[11px] text-zinc-500">
-          Specialist agents collaborating in the workflow - each is a single Python file
-        </p>
-      </header>
+    <Box sx={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
+      <PageHeader
+        title="Agents"
+        subtitle="Specialist agents collaborating in the workflow — each is a single Python file"
+      />
 
       {error && (
-        <div className="border-b border-rose-500/40 bg-rose-500/10 px-6 py-2 text-[12px] text-rose-200">
+        <Alert severity="error" sx={{ borderRadius: 0 }}>
           {error}
-        </div>
+        </Alert>
       )}
 
-      <div className="flex-1 overflow-y-auto p-6">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <Box sx={{ flex: 1, overflowY: "auto", p: { xs: 2, md: 3 } }}>
+        {/* Agent cards */}
+        <Box
+          sx={{
+            display: "grid",
+            gap: 2.5,
+            gridTemplateColumns: { xs: "1fr", md: "repeat(2, 1fr)", lg: "repeat(3, 1fr)" },
+          }}
+        >
           {rows.map((a) => (
-            <article
-              key={a.actor}
-              className="flex flex-col rounded-lg border border-zinc-800 bg-zinc-900/40 p-4"
-            >
-              <header className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div
-                    className={`flex h-8 w-8 items-center justify-center rounded-md ${ACTOR_COLOR[a.actor]}`}
-                  >
-                    <Bot className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <div className="text-sm font-semibold text-zinc-100 leading-none">
-                      {a.name}
-                    </div>
-                    <div className="mt-1 font-mono text-[10px] text-zinc-500">{a.actor}</div>
-                  </div>
-                </div>
-                <span className="flex items-center gap-1.5 text-[10.5px] text-emerald-300">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  {a.status}
-                </span>
-              </header>
-
-              <p className="mt-3 text-[12.5px] leading-snug text-zinc-300">{a.role}</p>
-
-              <div className="mt-3 space-y-1.5 text-[11px] text-zinc-400">
-                <div className="flex items-start gap-1.5">
-                  <Cpu className="mt-0.5 h-3 w-3 shrink-0 text-zinc-500" />
-                  <span className="font-mono">{a.model}</span>
-                </div>
-                <div className="flex items-start gap-1.5">
-                  <Wrench className="mt-0.5 h-3 w-3 shrink-0 text-zinc-500" />
-                  <span className="font-mono break-all">{a.tools}</span>
-                </div>
-              </div>
-
-              <div className="mt-auto grid grid-cols-2 gap-2 border-t border-zinc-800/80 pt-3 text-[11px]">
-                <div>
-                  <div className="text-zinc-500">Today</div>
-                  <div className="mt-0.5 text-base font-semibold text-zinc-100 tabular-nums">
-                    {a.count_today}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-zinc-500">Lifetime</div>
-                  <div className="mt-0.5 text-base font-semibold text-zinc-100 tabular-nums">
-                    {a.total_actions}
-                  </div>
-                </div>
-              </div>
-              <div className="mt-2 text-[10.5px] text-zinc-500">
-                Last active {ago(a.last_active_at)}
-              </div>
-            </article>
+            <AgentCard key={a.actor} a={a} />
           ))}
-        </div>
+        </Box>
 
-        {/* Extensibility footer */}
-        <div className="mt-6 rounded-lg border border-dashed border-zinc-700 bg-zinc-900/20 p-5">
-          <div className="flex items-start gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-blue-600/20 ring-1 ring-blue-500/40">
-              <Plus className="h-4 w-4 text-blue-300" />
-            </div>
-            <div className="flex-1 text-[13px] leading-snug text-zinc-300">
-              <div className="font-semibold text-zinc-100">Add a fourth agent</div>
-              <p className="mt-1 text-[12.5px] text-zinc-400">
-                Drop a file in <code className="rounded bg-zinc-900 px-1 py-0.5 font-mono text-[11.5px] text-zinc-200">apps/api/agents/&lt;name&gt;.py</code>{" "}
-                exposing a <code className="rounded bg-zinc-900 px-1 py-0.5 font-mono text-[11.5px] text-zinc-200">run()</code> function and a{" "}
-                <code className="rounded bg-zinc-900 px-1 py-0.5 font-mono text-[11.5px] text-zinc-200">with_structured_output()</code> schema. Wire it as a node in{" "}
-                <code className="rounded bg-zinc-900 px-1 py-0.5 font-mono text-[11.5px] text-zinc-200">orchestrator.py</code>{" "}
-                - the audit log, streaming, and approval gate work for free.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </main>
+        {/* Extensibility invitation card */}
+        <Card variant="outlined" sx={{ mt: 3, borderStyle: "dashed", bgcolor: "transparent" }}>
+          <CardContent sx={{ p: 2.5 }}>
+            <Stack direction="row" spacing={2} alignItems="flex-start">
+              <Avatar
+                variant="rounded"
+                sx={{
+                  bgcolor: "primary.main",
+                  color: "primary.contrastText",
+                  width: 36,
+                  height: 36,
+                }}
+              >
+                <AddCircleOutlineIcon fontSize="small" />
+              </Avatar>
+              <Box sx={{ flex: 1 }}>
+                <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                  Add a fourth agent
+                </Typography>
+                <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5, lineHeight: 1.5 }}>
+                  Drop a file in{" "}
+                  <Box component="code" sx={codeSx}>
+                    apps/api/agents/&lt;name&gt;.py
+                  </Box>{" "}
+                  exposing a <Box component="code" sx={codeSx}>run()</Box> function and a{" "}
+                  <Box component="code" sx={codeSx}>with_structured_output()</Box> schema. Wire it as a
+                  node in <Box component="code" sx={codeSx}>orchestrator.py</Box> — the audit log,
+                  streaming, and approval gate work for free.
+                </Typography>
+              </Box>
+            </Stack>
+          </CardContent>
+        </Card>
+      </Box>
+    </Box>
   );
 }
+
+const codeSx = {
+  bgcolor: "rgba(255,255,255,0.06)",
+  border: "1px solid",
+  borderColor: "divider",
+  borderRadius: 0.75,
+  px: 0.75,
+  py: 0.25,
+  fontFamily: "var(--font-geist-mono)",
+  fontSize: "0.78rem",
+  color: "text.primary",
+};
