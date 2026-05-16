@@ -1,11 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw } from "lucide-react";
-
-// Skip SSR entirely so the initial HTML is empty - that way browser extensions
-// (Dark Reader, Grammarly, etc.) can't introduce hydration mismatches by
-// modifying the DOM before React hydrates.
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  Chip,
+  IconButton,
+  Stack,
+  Tooltip,
+  Typography,
+} from "@mui/material";
+import RefreshIcon from "@mui/icons-material/Refresh";
 import {
   api,
   cents,
@@ -15,6 +22,7 @@ import {
   type ApprovalDecision,
   type AuditEntry,
   type Invoice,
+  type InvoiceStatus,
   type Task,
   type WorkflowNode,
 } from "../../../lib/api";
@@ -24,6 +32,16 @@ import AgentStream from "../../components/AgentStream";
 import AuditLog from "../../components/AuditLog";
 import ApprovalModal from "../../components/ApprovalModal";
 import { useToast } from "../../components/Toast";
+import PageHeader from "../../components/PageHeader";
+
+const STATUS_COLOR: Record<InvoiceStatus, "default" | "info" | "warning" | "success" | "error"> = {
+  pending: "default",
+  running: "info",
+  awaiting_approval: "warning",
+  approved: "success",
+  rejected: "error",
+  blocked: "error",
+};
 
 const POLL_INTERVAL_MS = 1000;
 
@@ -217,49 +235,56 @@ export default function DashboardPage() {
   }, [audit]);
   const currentNode = selectedTask?.current_node ?? null;
 
-  // Render an empty shell on the server so extensions can't poison hydration.
   if (!mounted) {
-    return <main className="flex h-screen items-center justify-center text-zinc-500 text-sm">Loading dashboard…</main>;
+    return (
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", flex: 1 }}>
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          Loading queue…
+        </Typography>
+      </Box>
+    );
   }
 
   return (
-    <main className="flex h-full flex-col">
-      {/* Page header - sidebar handles brand, this is the page identity */}
-      <header className="flex shrink-0 items-center justify-between border-b border-zinc-800 bg-zinc-950 px-6 py-3">
-        <div>
-          <h1 className="text-base font-semibold text-zinc-100">Queue</h1>
-          <p className="text-[11px] text-zinc-500">
-            Live workflow view - agents collaborating on subcontractor invoices
-          </p>
-        </div>
-        <div className="flex items-center gap-3 text-xs">
-          <span
-            className={`flex items-center gap-1.5 rounded px-2 py-1 ${
-              healthy === false
-                ? "bg-rose-900/40 text-rose-200 ring-1 ring-rose-500/40"
-                : healthy === true
-                ? "bg-emerald-900/40 text-emerald-200 ring-1 ring-emerald-500/40"
-                : "bg-zinc-800 text-zinc-400"
-            }`}
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                healthy === false ? "bg-rose-400" : healthy ? "bg-emerald-400" : "bg-zinc-500"
-              }`}
+    <Box sx={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
+      <PageHeader
+        title="Queue"
+        subtitle="Live workflow view — agents collaborating on subcontractor invoices"
+        actions={
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Chip
+              size="small"
+              variant="outlined"
+              color={healthy === false ? "error" : healthy ? "success" : "default"}
+              label={
+                healthy === false
+                  ? "API offline"
+                  : healthy
+                  ? "API connected"
+                  : "Connecting…"
+              }
+              sx={{ height: 24 }}
             />
-            {healthy === false ? "API offline" : healthy ? "API connected" : "Connecting…"}
-          </span>
-          <button
-            onClick={refresh}
-            className="inline-flex items-center gap-1 rounded bg-zinc-800 px-2 py-1 text-zinc-300 hover:bg-zinc-700"
-          >
-            <RefreshCw className="h-3 w-3" /> Refresh
-          </button>
-        </div>
-      </header>
+            <Tooltip title="Refresh">
+              <IconButton size="small" onClick={refresh} aria-label="Refresh">
+                <RefreshIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </Stack>
+        }
+      />
 
       {/* Three-pane body */}
-      <div className="grid min-h-0 flex-1 grid-cols-[280px_1fr_360px]">
+      <Box
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", lg: "300px 1fr 360px" },
+          gap: 2,
+          p: 2,
+        }}
+      >
         <Queue
           invoices={invoices}
           tasks={tasks}
@@ -270,65 +295,77 @@ export default function DashboardPage() {
         />
 
         {/* Center: graph + stream */}
-        <section className="flex min-h-0 flex-col gap-3 p-4">
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, minHeight: 0 }}>
           {selectedTask ? (
             <>
-              <div className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-900/40 px-4 py-2.5">
-                <div>
-                  <div className="text-sm font-semibold text-zinc-100">
-                    Task #{selectedTask.id} · {selectedTask.vendor}
-                  </div>
-                  <div className="text-[11px] text-zinc-500">
-                    {selectedTask.project_code} · {cents(selectedTask.amount_cents)}
-                  </div>
-                </div>
-                <span
-                  className={`rounded px-2 py-0.5 text-xs font-medium ${
-                    STATUS_STYLES[selectedTask.status].cls
-                  }`}
-                >
-                  {STATUS_STYLES[selectedTask.status].label}
-                </span>
-              </div>
+              {/* Task header card */}
+              <Card sx={{ p: 1.75 }}>
+                <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2}>
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
+                      Task #{selectedTask.id} · {selectedTask.vendor}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                      {selectedTask.project_code} · {cents(selectedTask.amount_cents)}
+                    </Typography>
+                  </Box>
+                  <Chip
+                    size="small"
+                    color={STATUS_COLOR[selectedTask.status]}
+                    label={STATUS_STYLES[selectedTask.status].label}
+                    variant={
+                      selectedTask.status === "approved" || selectedTask.status === "awaiting_approval"
+                        ? "filled"
+                        : "outlined"
+                    }
+                    sx={{ fontWeight: 600 }}
+                  />
+                </Stack>
+              </Card>
 
+              {/* Awaiting approval banner */}
               {selectedTask.status === "awaiting_approval" && !showApproval && (
-                <div className="flex items-center justify-between rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2.5">
-                  <div className="flex items-center gap-2 text-sm text-amber-100">
-                    <span className="text-base">⚠</span>
-                    <span>This task is paused and waiting for your approval.</span>
-                  </div>
-                  <button
-                    onClick={reopenModal}
-                    className="rounded bg-amber-500/30 px-3 py-1 text-xs font-semibold text-amber-100 ring-1 ring-amber-500/50 hover:bg-amber-500/50"
-                  >
-                    Review approval
-                  </button>
-                </div>
+                <Alert
+                  severity="warning"
+                  variant="outlined"
+                  action={
+                    <Button color="warning" size="small" variant="contained" onClick={reopenModal}>
+                      Review approval
+                    </Button>
+                  }
+                >
+                  This task is paused and waiting for your approval.
+                </Alert>
               )}
 
               <WorkflowGraph currentNode={currentNode} visited={visited} />
 
-              <div className="min-h-0 flex-1">
+              <Box sx={{ minHeight: 0, flex: 1 }}>
                 <AgentStream audit={audit} liveActor={liveActor} liveText={liveText} />
-              </div>
+              </Box>
             </>
           ) : (
-            <div className="flex flex-1 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900/40 text-sm text-zinc-500">
-              Select a task or start an invoice from the queue.
-            </div>
+            <Card
+              sx={{
+                flex: 1,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                Select a task or start an invoice from the queue.
+              </Typography>
+            </Card>
           )}
-        </section>
+        </Box>
 
         <AuditLog audit={audit} />
-      </div>
+      </Box>
 
       {showApproval && selectedTask && (
-        <ApprovalModal
-          task={selectedTask}
-          onSubmit={handleApprove}
-          onClose={dismissModal}
-        />
+        <ApprovalModal task={selectedTask} onSubmit={handleApprove} onClose={dismissModal} />
       )}
-    </main>
+    </Box>
   );
 }

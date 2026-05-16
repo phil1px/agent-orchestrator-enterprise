@@ -1,7 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Brain } from "lucide-react";
+import {
+  Box,
+  Chip,
+  Collapse,
+  IconButton,
+  Stack,
+  Typography,
+} from "@mui/material";
+import PsychologyIcon from "@mui/icons-material/Psychology";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import type { MemoryLookup } from "../../lib/api";
 import { cents } from "../../lib/api";
 
@@ -16,10 +25,14 @@ export default function MemoryPill({ memory, compact = false }: Props) {
 
   if (memory.is_new_vendor) {
     return (
-      <span className="inline-flex items-center gap-1 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10.5px] font-medium text-amber-200 ring-1 ring-amber-500/40">
-        <Brain className="h-3 w-3" />
-        Memory: new vendor - no history
-      </span>
+      <Chip
+        size="small"
+        color="warning"
+        variant="outlined"
+        icon={<PsychologyIcon sx={{ fontSize: 14 }} />}
+        label="Memory: new vendor — no history"
+        sx={{ height: 22, fontSize: "0.7rem", fontWeight: 500 }}
+      />
     );
   }
 
@@ -27,59 +40,123 @@ export default function MemoryPill({ memory, compact = false }: Props) {
 
   if (compact) {
     return (
-      <span className="inline-flex items-center gap-1 rounded bg-fuchsia-600/20 px-1.5 py-0.5 text-[10.5px] font-medium text-fuchsia-200 ring-1 ring-fuchsia-500/40">
-        <Brain className="h-3 w-3" />
-        {label}
-      </span>
+      <Chip
+        size="small"
+        color="secondary"
+        variant="outlined"
+        icon={<PsychologyIcon sx={{ fontSize: 14 }} />}
+        label={label}
+        sx={{ height: 22, fontSize: "0.7rem", fontWeight: 500 }}
+      />
     );
   }
 
   return (
-    <div className="rounded border border-fuchsia-500/30 bg-fuchsia-600/10 p-2">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between text-left"
-      >
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-fuchsia-200">
-          <Brain className="h-3.5 w-3.5" />
-          {label}
+    <Box
+      sx={{
+        border: "1px solid",
+        borderColor: "secondary.main",
+        bgcolor: "rgba(73,190,255,0.08)",
+        borderRadius: 1.5,
+        p: 1.25,
+      }}
+    >
+      <Stack direction="row" alignItems="center" justifyContent="space-between">
+        <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0 }}>
+          <PsychologyIcon sx={{ fontSize: 16, color: "secondary.main" }} />
+          <Typography
+            variant="caption"
+            sx={{ color: "secondary.light", fontWeight: 600 }}
+            noWrap
+          >
+            {label}
+          </Typography>
           {memory.anomaly_count > 0 && (
-            <span className="ml-1 rounded bg-rose-500/30 px-1 py-0.5 text-[9.5px] text-rose-200 ring-1 ring-rose-500/40">
-              {memory.anomaly_count} prior anomaly
-            </span>
+            <Chip
+              size="small"
+              color="error"
+              label={`${memory.anomaly_count} prior anomaly`}
+              sx={{ height: 18, fontSize: "0.65rem", "& .MuiChip-label": { px: 0.75 } }}
+            />
           )}
-        </span>
-        <span className="text-[10px] text-fuchsia-300/70">{open ? "hide" : "show"}</span>
-      </button>
-      {open && (
-        <div className="mt-2 space-y-1 text-[11px] text-zinc-300">
-          <div>
-            Range: <span className="font-mono">{cents(memory.min_cents)}</span> –{" "}
-            <span className="font-mono">{cents(memory.max_cents)}</span>
-          </div>
+        </Stack>
+        <IconButton
+          size="small"
+          onClick={() => setOpen((v) => !v)}
+          sx={{
+            color: "secondary.light",
+            transform: open ? "rotate(180deg)" : "none",
+            transition: "transform 0.2s",
+          }}
+          aria-label={open ? "Hide details" : "Show details"}
+        >
+          <ExpandMoreIcon sx={{ fontSize: 16 }} />
+        </IconButton>
+      </Stack>
+
+      <Collapse in={open}>
+        <Stack spacing={0.5} sx={{ mt: 1.25, fontSize: "0.7rem" }}>
+          <Box>
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              Range:{" "}
+            </Typography>
+            <Typography variant="caption" sx={{ fontFamily: "var(--font-geist-mono)" }}>
+              {cents(memory.min_cents)} – {cents(memory.max_cents)}
+            </Typography>
+          </Box>
           {memory.last_paid_at && (
-            <div>Last paid: <span className="font-mono">{memory.last_paid_at.slice(0, 10)}</span></div>
+            <Box>
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                Last paid:{" "}
+              </Typography>
+              <Typography variant="caption" sx={{ fontFamily: "var(--font-geist-mono)" }}>
+                {memory.last_paid_at.slice(0, 10)}
+              </Typography>
+            </Box>
           )}
           {memory.recent_payments.length > 0 && (
-            <div>
-              <div className="mb-0.5 text-zinc-500 uppercase tracking-wider text-[10px]">Recent</div>
-              <ul className="space-y-0.5">
+            <Box sx={{ mt: 0.5 }}>
+              <Typography
+                variant="overline"
+                sx={{ color: "text.secondary", fontSize: "0.6rem", letterSpacing: "0.08em" }}
+              >
+                Recent
+              </Typography>
+              <Stack spacing={0.25} sx={{ mt: 0.25 }}>
                 {memory.recent_payments.map((p, i) => (
-                  <li key={i} className="flex items-center gap-2">
-                    <span className="font-mono">{cents(p.amount_cents)}</span>
-                    <span className="text-zinc-500">·</span>
-                    <span className="text-zinc-500 font-mono">{p.paid_at}</span>
+                  <Stack key={i} direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                    <Typography
+                      variant="caption"
+                      sx={{ fontFamily: "var(--font-geist-mono)", fontWeight: 600 }}
+                    >
+                      {cents(p.amount_cents)}
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      sx={{ color: "text.secondary", fontFamily: "var(--font-geist-mono)" }}
+                    >
+                      {p.paid_at}
+                    </Typography>
                     {p.was_anomaly && (
-                      <span className="rounded bg-rose-500/30 px-1 text-[9.5px] text-rose-200">anomaly</span>
+                      <Chip
+                        size="small"
+                        color="error"
+                        label="anomaly"
+                        sx={{ height: 16, fontSize: "0.6rem", "& .MuiChip-label": { px: 0.5 } }}
+                      />
                     )}
-                    {p.note && <span className="truncate text-zinc-500">{p.note}</span>}
-                  </li>
+                    {p.note && (
+                      <Typography variant="caption" sx={{ color: "text.secondary" }} noWrap>
+                        {p.note}
+                      </Typography>
+                    )}
+                  </Stack>
                 ))}
-              </ul>
-            </div>
+              </Stack>
+            </Box>
           )}
-        </div>
-      )}
-    </div>
+        </Stack>
+      </Collapse>
+    </Box>
   );
 }

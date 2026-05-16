@@ -1,7 +1,19 @@
 "use client";
 
-import { Building2, Play } from "lucide-react";
-import type { Invoice, Task } from "../../lib/api";
+import {
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  List,
+  ListItem,
+  Stack,
+  Typography,
+} from "@mui/material";
+import BusinessIcon from "@mui/icons-material/Business";
+import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import type { Invoice, InvoiceStatus, Task } from "../../lib/api";
 import { STATUS_STYLES, cents } from "../../lib/api";
 
 interface Props {
@@ -12,6 +24,15 @@ interface Props {
   onStartInvoice: (id: number) => void;
   starting: number | null;
 }
+
+const STATUS_TO_COLOR: Record<InvoiceStatus, "default" | "info" | "warning" | "success" | "error"> = {
+  pending: "default",
+  running: "info",
+  awaiting_approval: "warning",
+  approved: "success",
+  rejected: "error",
+  blocked: "error",
+};
 
 export default function Queue({
   invoices,
@@ -30,80 +51,150 @@ export default function Queue({
   const pendingApprovals = tasks.filter((t) => t.status === "awaiting_approval").length;
 
   return (
-    <aside className="flex h-full flex-col border-r border-zinc-800 bg-zinc-950/60">
-      <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+    <Box
+      component="aside"
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        bgcolor: "background.paper",
+        border: "1px solid",
+        borderColor: "divider",
+        borderRadius: 1.5,
+        overflow: "hidden",
+      }}
+    >
+      <Stack
+        direction="row"
+        alignItems="center"
+        justifyContent="space-between"
+        sx={{ px: 2, py: 1.25, borderBottom: "1px solid", borderColor: "divider" }}
+      >
+        <Typography
+          variant="overline"
+          sx={{ color: "text.secondary", fontSize: "0.7rem", letterSpacing: "0.08em" }}
+        >
           Invoice Queue
-        </h2>
+        </Typography>
         {pendingApprovals > 0 && (
-          <span className="rounded-full bg-amber-500/30 px-2 py-0.5 text-[11px] font-semibold text-amber-200 ring-1 ring-amber-500/40">
-            {pendingApprovals} need approval
-          </span>
+          <Chip
+            size="small"
+            color="warning"
+            label={`${pendingApprovals} need approval`}
+            sx={{ height: 20, fontSize: "0.7rem", fontWeight: 600 }}
+          />
         )}
-      </div>
+      </Stack>
 
-      <div className="flex-1 overflow-y-auto">
+      <List
+        disablePadding
+        sx={{ flex: 1, overflowY: "auto" }}
+      >
         {invoices.map((inv) => {
           const invTasks = tasksByInvoice.get(inv.id) ?? [];
           const latest = invTasks[0];
           const status = latest?.status ?? inv.status;
           const isStarting = starting === inv.id;
+          const isSelected = latest?.id === selectedTaskId;
 
           return (
-            <div
+            <ListItem
               key={inv.id}
-              className="border-b border-zinc-900 px-4 py-3 transition hover:bg-zinc-900/50"
+              disableGutters
+              sx={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "stretch",
+                px: 2,
+                py: 1.5,
+                borderBottom: "1px solid",
+                borderColor: "divider",
+                bgcolor: isSelected ? "action.selected" : "transparent",
+                "&:hover": { bgcolor: isSelected ? "action.selected" : "action.hover" },
+                "&:last-child": { borderBottom: "none" },
+              }}
             >
-              <div className="flex items-start gap-2">
-                <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium text-zinc-100">
+              <Stack direction="row" alignItems="flex-start" spacing={1.25}>
+                <BusinessIcon sx={{ fontSize: 16, mt: 0.25, color: "text.secondary" }} />
+                <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
                     {inv.vendor}
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-2 text-xs text-zinc-500">
-                    <span>{inv.project_code}</span>
-                    <span>•</span>
-                    <span className="font-mono text-zinc-300">{cents(inv.amount_cents)}</span>
-                    {!inv.vendor_w9_on_file && (
-                      <span className="rounded bg-rose-900/40 px-1 text-[10px] font-semibold text-rose-300 ring-1 ring-rose-500/30">
-                        no W-9
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${STATUS_STYLES[status].cls}`}
+                  </Typography>
+                  <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mt: 0.25, color: "text.secondary" }}>
+                    <Typography variant="caption">{inv.project_code}</Typography>
+                    <Typography variant="caption">·</Typography>
+                    <Typography
+                      variant="caption"
+                      sx={{ fontFamily: "var(--font-geist-mono)", color: "text.primary", fontWeight: 500 }}
                     >
-                      {STATUS_STYLES[status].label}
-                    </span>
+                      {cents(inv.amount_cents)}
+                    </Typography>
+                    {!inv.vendor_w9_on_file && (
+                      <Chip
+                        size="small"
+                        color="error"
+                        label="no W-9"
+                        variant="outlined"
+                        sx={{ height: 16, fontSize: "0.6rem", "& .MuiChip-label": { px: 0.6 } }}
+                      />
+                    )}
+                  </Stack>
 
-                    <button
+                  <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 1 }} flexWrap="wrap">
+                    <Chip
+                      size="small"
+                      color={STATUS_TO_COLOR[status]}
+                      label={STATUS_STYLES[status].label}
+                      variant={status === "approved" || status === "awaiting_approval" ? "filled" : "outlined"}
+                      sx={{ height: 20, fontSize: "0.65rem", fontWeight: 600 }}
+                    />
+                    <Button
+                      size="small"
+                      variant="contained"
+                      color="primary"
                       onClick={() => onStartInvoice(inv.id)}
                       disabled={isStarting}
-                      className="inline-flex items-center gap-1 rounded bg-blue-600/20 px-2 py-0.5 text-[11px] font-medium text-blue-200 ring-1 ring-blue-500/40 transition hover:bg-blue-600/40 disabled:opacity-50"
+                      startIcon={
+                        isStarting ? (
+                          <CircularProgress size={11} color="inherit" />
+                        ) : (
+                          <PlayArrowIcon sx={{ fontSize: 14 }} />
+                        )
+                      }
+                      sx={{
+                        py: 0.25,
+                        px: 1,
+                        fontSize: "0.7rem",
+                        minWidth: 0,
+                        textTransform: "none",
+                      }}
                     >
-                      <Play className="h-3 w-3" />
                       {isStarting ? "Starting…" : latest ? "Run again" : "Start workflow"}
-                    </button>
-
+                    </Button>
                     {latest && (
-                      <button
+                      <Button
+                        size="small"
+                        variant="text"
                         onClick={() => onSelectTask(latest.id)}
-                        className={`text-[11px] font-medium underline-offset-2 hover:underline ${
-                          selectedTaskId === latest.id ? "text-blue-400" : "text-zinc-400"
-                        }`}
+                        endIcon={<OpenInNewIcon sx={{ fontSize: 12 }} />}
+                        sx={{
+                          py: 0.25,
+                          px: 0.75,
+                          fontSize: "0.7rem",
+                          minWidth: 0,
+                          color: isSelected ? "primary.light" : "text.secondary",
+                        }}
                       >
                         view #{latest.id}
-                      </button>
+                      </Button>
                     )}
-                  </div>
-                </div>
-              </div>
-            </div>
+                  </Stack>
+                </Box>
+              </Stack>
+            </ListItem>
           );
         })}
-      </div>
-    </aside>
+      </List>
+    </Box>
   );
 }

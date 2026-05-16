@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { Box, Chip, Stack, Typography } from "@mui/material";
 import type { Actor, AuditEntry } from "../../lib/api";
-import { ACTOR_COLOR, ACTOR_LABEL, getMemoryLookup } from "../../lib/api";
+import { ACTOR_LABEL, getMemoryLookup } from "../../lib/api";
 import MemoryPill from "./MemoryPill";
 
 interface Props {
@@ -24,65 +25,167 @@ export default function AgentStream({ audit, liveText, liveActor }: Props) {
   const hasLive = !!liveActor && !!liveText && liveText.length > 0;
 
   return (
-    <div className="flex h-full flex-col rounded-lg border border-zinc-800 bg-zinc-900/40">
-      <div className="border-b border-zinc-800 px-3 py-2 flex items-center justify-between">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+    <Box
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        bgcolor: "background.paper",
+        border: "1px solid",
+        borderColor: "divider",
+        borderRadius: 1.5,
+        overflow: "hidden",
+      }}
+    >
+      <Stack
+        direction="row"
+        alignItems="center"
+        justifyContent="space-between"
+        sx={{ px: 2, py: 1, borderBottom: "1px solid", borderColor: "divider" }}
+      >
+        <Typography
+          variant="overline"
+          sx={{ color: "text.secondary", fontSize: "0.7rem", letterSpacing: "0.08em" }}
+        >
           Agent reasoning stream
-        </h3>
-        {hasLive && (
-          <span className="flex items-center gap-1.5 text-[11px] text-zinc-500">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            {liveActor && ACTOR_LABEL[liveActor]} thinking…
-          </span>
+        </Typography>
+        {hasLive && liveActor && (
+          <Stack direction="row" alignItems="center" spacing={0.75}>
+            <Box
+              sx={{
+                width: 6,
+                height: 6,
+                borderRadius: "50%",
+                bgcolor: "success.main",
+                animation: "pulse 1.4s ease-in-out infinite",
+                "@keyframes pulse": {
+                  "0%, 100%": { opacity: 1 },
+                  "50%": { opacity: 0.35 },
+                },
+              }}
+            />
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              {ACTOR_LABEL[liveActor]} thinking…
+            </Typography>
+          </Stack>
         )}
-      </div>
-      <div ref={ref} className="flex-1 overflow-y-auto p-3 text-sm space-y-3">
+      </Stack>
+
+      <Box
+        ref={ref}
+        sx={{
+          flex: 1,
+          overflowY: "auto",
+          p: 1.5,
+          display: "flex",
+          flexDirection: "column",
+          gap: 1.25,
+        }}
+      >
         {audit.length === 0 && !hasLive ? (
-          <p className="text-zinc-500 italic text-xs">
+          <Typography variant="caption" sx={{ color: "text.secondary", fontStyle: "italic" }}>
             Select a running task or start an invoice to see agents reason here.
-          </p>
+          </Typography>
         ) : (
           <>
             {audit.map((a) => {
               const memory = getMemoryLookup(a.payload);
               return (
-                <div key={a.id} className="rounded border border-zinc-800/60 bg-zinc-950/60 p-2.5">
-                  <div className="mb-1 flex items-center gap-2">
-                    <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${ACTOR_COLOR[a.actor]}`}
+                <Box
+                  key={a.id}
+                  sx={{
+                    border: "1px solid",
+                    borderColor: "divider",
+                    bgcolor: "rgba(255,255,255,0.02)",
+                    borderRadius: 1.5,
+                    p: 1.25,
+                  }}
+                >
+                  <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.75 }}>
+                    <Chip
+                      size="small"
+                      color="primary"
+                      variant="outlined"
+                      label={ACTOR_LABEL[a.actor]}
+                      sx={{ height: 18, fontSize: "0.65rem", "& .MuiChip-label": { px: 0.75 } }}
+                    />
+                    <Typography
+                      variant="caption"
+                      sx={{ fontFamily: "var(--font-geist-mono)", color: "text.secondary" }}
                     >
-                      {ACTOR_LABEL[a.actor]}
-                    </span>
-                    <span className="font-mono text-[10px] text-zinc-500">{a.action}</span>
-                  </div>
+                      {a.action}
+                    </Typography>
+                  </Stack>
                   {memory && (
-                    <div className="mb-2">
+                    <Box sx={{ mb: 1 }}>
                       <MemoryPill memory={memory} />
-                    </div>
+                    </Box>
                   )}
-                  <p className="text-[13px] leading-snug text-zinc-200 whitespace-pre-wrap">{a.reasoning}</p>
-                </div>
+                  <Typography
+                    variant="body2"
+                    sx={{ whiteSpace: "pre-wrap", lineHeight: 1.5, color: "text.primary" }}
+                  >
+                    {a.reasoning}
+                  </Typography>
+                </Box>
               );
             })}
             {hasLive && liveActor && (
-              <div className="rounded border border-emerald-500/40 bg-emerald-500/5 p-2.5">
-                <div className="mb-1 flex items-center gap-2">
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${ACTOR_COLOR[liveActor]}`}
+              <Box
+                sx={{
+                  border: "1px solid",
+                  borderColor: "success.main",
+                  bgcolor: "rgba(19,222,185,0.05)",
+                  borderRadius: 1.5,
+                  p: 1.25,
+                }}
+              >
+                <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.75 }}>
+                  <Chip
+                    size="small"
+                    color="primary"
+                    variant="outlined"
+                    label={ACTOR_LABEL[liveActor]}
+                    sx={{ height: 18, fontSize: "0.65rem", "& .MuiChip-label": { px: 0.75 } }}
+                  />
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontFamily: "var(--font-geist-mono)",
+                      color: "success.main",
+                      fontWeight: 600,
+                    }}
                   >
-                    {ACTOR_LABEL[liveActor]}
-                  </span>
-                  <span className="font-mono text-[10px] text-emerald-400">streaming…</span>
-                </div>
-                <p className="text-[13px] leading-snug text-zinc-100 whitespace-pre-wrap">
+                    streaming…
+                  </Typography>
+                </Stack>
+                <Typography
+                  variant="body2"
+                  sx={{ whiteSpace: "pre-wrap", lineHeight: 1.5, color: "text.primary" }}
+                >
                   {liveText}
-                  <span className="inline-block w-1.5 h-3.5 align-middle bg-emerald-400 ml-0.5 animate-pulse" />
-                </p>
-              </div>
+                  <Box
+                    component="span"
+                    sx={{
+                      display: "inline-block",
+                      width: 6,
+                      height: 14,
+                      verticalAlign: "middle",
+                      bgcolor: "success.main",
+                      ml: 0.5,
+                      animation: "blink 1s steps(2) infinite",
+                      "@keyframes blink": {
+                        "0%, 100%": { opacity: 1 },
+                        "50%": { opacity: 0 },
+                      },
+                    }}
+                  />
+                </Typography>
+              </Box>
             )}
           </>
         )}
-      </div>
-    </div>
+      </Box>
+    </Box>
   );
 }
