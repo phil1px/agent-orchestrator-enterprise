@@ -1,7 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, X } from "lucide-react";
+import {
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
+  InputAdornment,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
+import CheckIcon from "@mui/icons-material/Check";
+import CloseIcon from "@mui/icons-material/Close";
 import type { Task, ApprovalDecision } from "../../lib/api";
 import { cents } from "../../lib/api";
 
@@ -19,6 +35,28 @@ interface ProposedPayment {
   summary?: string;
 }
 
+const SEVERITY_TO_CHIP: Record<string, "error" | "warning" | "default"> = {
+  blocking: "error",
+  review: "warning",
+};
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <Typography
+      variant="overline"
+      sx={{
+        display: "block",
+        color: "text.secondary",
+        fontSize: "0.7rem",
+        letterSpacing: "0.08em",
+        mb: 1,
+      }}
+    >
+      {children}
+    </Typography>
+  );
+}
+
 export default function ApprovalModal({ task, onSubmit, onClose }: Props) {
   const [note, setNote] = useState("PE Sarah Chen reviewed and signed off.");
   const [submitting, setSubmitting] = useState<ApprovalDecision | null>(null);
@@ -32,14 +70,13 @@ export default function ApprovalModal({ task, onSubmit, onClose }: Props) {
   }>;
 
   // Pre-drafted payment from enter_review_node, surfaced via task.state
-  const proposed = (task.state?.proposed_payment ?? {}) as ProposedPayment;
+  const proposed = ((task.state as Record<string, unknown> | undefined)?.proposed_payment ?? {}) as ProposedPayment;
 
-  // Editable form state - initialised from the proposed draft, kept in sync
-  // when the task or its proposed_payment changes (e.g. on re-runs)
   const [amountDollars, setAmountDollars] = useState<string>("");
   const [dueDate, setDueDate] = useState<string>("");
   const [memo, setMemo] = useState<string>("");
 
+  // Re-seed editable form whenever a different task is shown.
   useEffect(() => {
     setAmountDollars(
       typeof proposed.amount_cents === "number"
@@ -78,165 +115,227 @@ export default function ApprovalModal({ task, onSubmit, onClose }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="w-full max-w-2xl max-h-[92vh] flex flex-col rounded-xl border border-zinc-800 bg-zinc-950 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
-          <div>
-            <h3 className="text-base font-semibold text-zinc-100">Approval required</h3>
-            <p className="mt-0.5 text-xs text-zinc-400">
-              {task.vendor} · {task.project_code} · {cents(task.amount_cents)}
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="rounded p-1 text-zinc-500 hover:bg-zinc-900 hover:text-zinc-200"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+    <Dialog
+      open
+      onClose={() => (submitting ? null : onClose())}
+      maxWidth="sm"
+      fullWidth
+      // Paper overrides: kill MUI's elevation overlay (which tints dark
+      // surfaces grey at elevation > 0), pick a crisp near-black surface,
+      // and strengthen the border so the dialog reads as a defined card.
+      slotProps={{
+        paper: {
+          elevation: 0,
+          sx: {
+            borderRadius: 2,
+            bgcolor: "#0B0B0E",
+            backgroundImage: "none",
+            border: "1px solid",
+            borderColor: "divider",
+            boxShadow: "0 25px 50px -12px rgba(0,0,0,0.85)",
+          },
+        },
+      }}
+    >
+      <DialogTitle sx={{ pr: 6 }}>
+        <Box>
+          <Typography variant="h6" sx={{ fontSize: "1.05rem", fontWeight: 600 }}>
+            Approval required
+          </Typography>
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+            {task.vendor} · {task.project_code} · {cents(task.amount_cents)}
+          </Typography>
+        </Box>
+        <IconButton
+          onClick={onClose}
+          disabled={submitting !== null}
+          aria-label="Close"
+          sx={{ position: "absolute", right: 8, top: 12, color: "text.secondary" }}
+        >
+          <CloseIcon fontSize="small" />
+        </IconButton>
+      </DialogTitle>
 
-        <div className="space-y-4 overflow-y-auto px-5 py-4">
+      <DialogContent dividers sx={{ py: 2.5 }}>
+        <Stack spacing={3}>
           {/* Compliance findings */}
-          <section>
-            <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              Compliance findings
-            </h4>
-            <div className="space-y-1.5">
+          <Box>
+            <SectionLabel>Compliance findings</SectionLabel>
+            <Stack spacing={1}>
               {findings.map((f, i) => (
-                <div
+                <Stack
                   key={i}
-                  className="flex items-start gap-2 rounded border border-zinc-800 bg-zinc-900/40 px-3 py-2 text-sm"
+                  direction="row"
+                  spacing={1.5}
+                  alignItems="flex-start"
+                  sx={{
+                    border: "1px solid",
+                    borderColor: "divider",
+                    bgcolor: "rgba(255,255,255,0.02)",
+                    borderRadius: 1.5,
+                    p: 1.25,
+                  }}
                 >
-                  <span
-                    className={`mt-0.5 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                      f.severity === "blocking"
-                        ? "bg-rose-700/40 text-rose-100"
-                        : f.severity === "review"
-                        ? "bg-amber-500/30 text-amber-200"
-                        : "bg-zinc-700/50 text-zinc-200"
-                    }`}
-                  >
-                    {f.policy}
-                  </span>
-                  <p className="flex-1 text-zinc-200">{f.summary}</p>
-                </div>
+                  <Chip
+                    label={f.policy}
+                    size="small"
+                    color={SEVERITY_TO_CHIP[f.severity] ?? "default"}
+                    sx={{ height: 22, fontSize: "0.7rem", fontWeight: 600 }}
+                  />
+                  <Typography variant="body2" sx={{ flex: 1 }}>
+                    {f.summary}
+                  </Typography>
+                </Stack>
               ))}
-            </div>
-          </section>
+            </Stack>
+          </Box>
 
           {/* Proposed payment - editable */}
           {proposed.amount_cents !== undefined && (
-            <section>
-              <div className="mb-2 flex items-center justify-between">
-                <h4 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                  Proposed payment (drafted by Finance agent - edit if needed)
-                </h4>
-              </div>
-              <div className="rounded border border-zinc-800 bg-zinc-900/40 p-3 space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="block">
-                    <span className="text-[11px] uppercase tracking-wider text-zinc-500">Amount (USD)</span>
-                    <div className="mt-1 flex items-center rounded border border-zinc-800 bg-zinc-950/80 px-2 focus-within:border-blue-500">
-                      <span className="text-zinc-500 text-sm pr-1">$</span>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={amountDollars}
-                        onChange={(e) => setAmountDollars(e.target.value)}
-                        className="w-full bg-transparent py-1.5 text-sm text-zinc-100 outline-none font-mono"
-                      />
-                    </div>
-                  </label>
-                  <label className="block">
-                    <span className="text-[11px] uppercase tracking-wider text-zinc-500">Due date</span>
-                    <input
+            <Box>
+              <SectionLabel>Proposed payment (drafted by Finance agent — edit if needed)</SectionLabel>
+              <Box
+                sx={{
+                  border: "1px solid",
+                  borderColor: "divider",
+                  bgcolor: "rgba(255,255,255,0.02)",
+                  borderRadius: 1.5,
+                  p: 2,
+                }}
+              >
+                <Stack spacing={2}>
+                  <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                    <TextField
+                      label="Amount (USD)"
+                      type="number"
+                      size="small"
+                      fullWidth
+                      value={amountDollars}
+                      onChange={(e) => setAmountDollars(e.target.value)}
+                      slotProps={{
+                        htmlInput: { step: "0.01", style: { fontFamily: "var(--font-geist-mono)" } },
+                        input: {
+                          startAdornment: <InputAdornment position="start">$</InputAdornment>,
+                        },
+                      }}
+                    />
+                    <TextField
+                      label="Due date"
                       type="date"
+                      size="small"
+                      fullWidth
                       value={dueDate}
                       onChange={(e) => setDueDate(e.target.value)}
-                      className="mt-1 w-full rounded border border-zinc-800 bg-zinc-950/80 px-2 py-1.5 text-sm text-zinc-100 outline-none focus:border-blue-500"
+                      slotProps={{ inputLabel: { shrink: true } }}
                     />
-                  </label>
-                </div>
-                <label className="block">
-                  <span className="text-[11px] uppercase tracking-wider text-zinc-500">Memo</span>
-                  <input
-                    type="text"
+                  </Stack>
+                  <TextField
+                    label="Memo"
+                    size="small"
+                    fullWidth
                     value={memo}
                     onChange={(e) => setMemo(e.target.value)}
-                    className="mt-1 w-full rounded border border-zinc-800 bg-zinc-950/80 px-2 py-1.5 text-sm text-zinc-100 outline-none focus:border-blue-500"
                   />
-                </label>
-                {proposed.payee && (
-                  <p className="text-[11px] text-zinc-500">
-                    Payee: <span className="text-zinc-300">{proposed.payee}</span>
-                  </p>
-                )}
-                {proposed.summary && (
-                  <p className="text-[12px] italic text-zinc-400 leading-snug">
-                    Agent's rationale: {proposed.summary}
-                  </p>
-                )}
-              </div>
-            </section>
+                  {proposed.payee && (
+                    <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                      Payee: <Box component="span" sx={{ color: "text.primary" }}>{proposed.payee}</Box>
+                    </Typography>
+                  )}
+                  {proposed.summary && (
+                    <Typography variant="caption" sx={{ color: "text.secondary", fontStyle: "italic", lineHeight: 1.5 }}>
+                      Agent&rsquo;s rationale: {proposed.summary}
+                    </Typography>
+                  )}
+                </Stack>
+              </Box>
+            </Box>
           )}
 
           {/* Agent reasoning */}
           {compliance && (
-            <section>
-              <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                Compliance agent reasoning
-              </h4>
-              <p className="rounded border border-zinc-800 bg-zinc-900/40 px-3 py-2 text-sm leading-snug text-zinc-200">
-                {compliance.reasoning}
-              </p>
-            </section>
+            <Box>
+              <SectionLabel>Compliance agent reasoning</SectionLabel>
+              <Box
+                sx={{
+                  border: "1px solid",
+                  borderColor: "divider",
+                  bgcolor: "rgba(255,255,255,0.02)",
+                  borderRadius: 1.5,
+                  p: 1.5,
+                }}
+              >
+                <Typography variant="body2" sx={{ lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
+                  {compliance.reasoning}
+                </Typography>
+              </Box>
+            </Box>
           )}
 
           {/* Extracted snapshot */}
           {intake && (
-            <section>
-              <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                Extracted by Intake agent
-              </h4>
-              <pre className="max-h-40 overflow-auto rounded border border-zinc-800 bg-zinc-900/40 p-3 text-[11px] leading-snug text-zinc-300">
+            <Box>
+              <SectionLabel>Extracted by Intake agent</SectionLabel>
+              <Box
+                component="pre"
+                sx={{
+                  m: 0,
+                  border: "1px solid",
+                  borderColor: "divider",
+                  bgcolor: "rgba(255,255,255,0.02)",
+                  borderRadius: 1.5,
+                  p: 1.5,
+                  maxHeight: 180,
+                  overflow: "auto",
+                  fontSize: "0.7rem",
+                  fontFamily: "var(--font-geist-mono)",
+                  color: "text.secondary",
+                  lineHeight: 1.5,
+                }}
+              >
                 {JSON.stringify(intake.payload, null, 2)}
-              </pre>
-            </section>
+              </Box>
+            </Box>
           )}
 
           {/* Approver note */}
-          <section>
-            <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              Your note (will appear in audit log)
-            </h4>
-            <textarea
+          <Box>
+            <SectionLabel>Your note (will appear in audit log)</SectionLabel>
+            <TextField
+              fullWidth
+              multiline
+              rows={2}
+              size="small"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              rows={2}
-              className="w-full rounded border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-blue-500"
             />
-          </section>
-        </div>
+          </Box>
+        </Stack>
+      </DialogContent>
 
-        <div className="flex items-center justify-end gap-2 border-t border-zinc-800 px-5 py-3">
-          <button
-            onClick={() => submit("reject")}
-            disabled={submitting !== null}
-            className="inline-flex items-center gap-1.5 rounded bg-rose-600/20 px-3 py-1.5 text-sm font-medium text-rose-200 ring-1 ring-rose-500/40 hover:bg-rose-600/40 disabled:opacity-50"
-          >
-            <X className="h-4 w-4" />
-            {submitting === "reject" ? "Rejecting…" : "Reject"}
-          </button>
-          <button
-            onClick={() => submit("approve")}
-            disabled={submitting !== null}
-            className="inline-flex items-center gap-1.5 rounded bg-emerald-600/30 px-3 py-1.5 text-sm font-medium text-emerald-100 ring-1 ring-emerald-500/40 hover:bg-emerald-600/50 disabled:opacity-50"
-          >
-            <Check className="h-4 w-4" />
-            {submitting === "approve" ? "Approving…" : "Approve"}
-          </button>
-        </div>
-      </div>
-    </div>
+      <DialogActions sx={{ px: 3, py: 2 }}>
+        <Button
+          onClick={() => submit("reject")}
+          disabled={submitting !== null}
+          color="error"
+          variant="outlined"
+          startIcon={
+            submitting === "reject" ? <CircularProgress size={14} color="inherit" /> : <CloseIcon />
+          }
+        >
+          {submitting === "reject" ? "Rejecting…" : "Reject"}
+        </Button>
+        <Button
+          onClick={() => submit("approve")}
+          disabled={submitting !== null}
+          color="success"
+          variant="contained"
+          startIcon={
+            submitting === "approve" ? <CircularProgress size={14} color="inherit" /> : <CheckIcon />
+          }
+        >
+          {submitting === "approve" ? "Approving…" : "Approve"}
+        </Button>
+      </DialogActions>
+    </Dialog>
   );
 }
