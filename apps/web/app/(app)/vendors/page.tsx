@@ -2,8 +2,25 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Building2, AlertTriangle, ArrowUpDown } from "lucide-react";
+import {
+  Alert,
+  Box,
+  Card,
+  Chip,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TableSortLabel,
+  Typography,
+} from "@mui/material";
+import BusinessIcon from "@mui/icons-material/Business";
+import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { api, cents, type VendorRollup } from "../../../lib/api";
+import PageHeader from "../../components/PageHeader";
 
 const POLL_MS = 5000;
 
@@ -77,124 +94,158 @@ export default function VendorsPage() {
   };
 
   if (!mounted) {
-    return <main className="flex h-full items-center justify-center text-zinc-500 text-sm">Loading vendors…</main>;
+    return (
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", flex: 1 }}>
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          Loading vendors…
+        </Typography>
+      </Box>
+    );
   }
 
   return (
-    <main className="flex h-full flex-col overflow-hidden">
-      <header className="border-b border-zinc-800 px-6 py-4">
-        <h1 className="text-base font-semibold text-zinc-100">Vendors</h1>
-        <p className="text-[11px] text-zinc-500">
-          Directory of subcontractors with payment history and anomaly tracking
-        </p>
-      </header>
+    <Box sx={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
+      <PageHeader
+        title="Vendors"
+        subtitle="Directory of subcontractors with payment history and anomaly tracking"
+      />
 
       {error && (
-        <div className="border-b border-rose-500/40 bg-rose-500/10 px-6 py-2 text-[12px] text-rose-200">
+        <Alert severity="error" sx={{ borderRadius: 0 }}>
           {error}
-        </div>
+        </Alert>
       )}
 
-      <div className="flex-1 overflow-y-auto p-6">
-        <div className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/40">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-zinc-800 bg-zinc-900/60 text-left text-[10.5px] uppercase tracking-wider text-zinc-500">
-                <th className="px-4 py-2.5">
-                  <SortHead label="Vendor" active={sortKey === "vendor"} dir={sortDir} onClick={() => toggleSort("vendor")} />
-                </th>
-                <th className="px-4 py-2.5">W-9</th>
-                <th className="px-4 py-2.5">
-                  <SortHead label="Payments" active={sortKey === "payment_count"} dir={sortDir} onClick={() => toggleSort("payment_count")} />
-                </th>
-                <th className="px-4 py-2.5 text-right">
-                  <SortHead label="Total paid" active={sortKey === "total_paid_cents"} dir={sortDir} onClick={() => toggleSort("total_paid_cents")} align="right" />
-                </th>
-                <th className="px-4 py-2.5 text-right">
-                  <SortHead label="Anomalies" active={sortKey === "anomaly_count"} dir={sortDir} onClick={() => toggleSort("anomaly_count")} align="right" />
-                </th>
-                <th className="px-4 py-2.5">Last paid</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-900">
-              {sorted.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-6 text-center italic text-zinc-500">
-                    No vendors yet.
-                  </td>
-                </tr>
-              ) : (
-                sorted.map((v) => (
-                  <tr key={v.vendor} className="hover:bg-zinc-900/60">
-                    <td className="px-4 py-3">
-                      <Link
-                        href={`/vendors/${encodeURIComponent(v.vendor)}`}
-                        className="inline-flex items-center gap-2 font-medium text-zinc-100 hover:text-blue-300"
+      <Box sx={{ flex: 1, overflowY: "auto", p: { xs: 2, md: 3 } }}>
+        <Card sx={{ overflow: "hidden" }}>
+          <TableContainer>
+            <Table size="small">
+              <TableHead>
+                <TableRow sx={{ "& th": { fontSize: "0.7rem", letterSpacing: "0.08em", textTransform: "uppercase", color: "text.secondary", borderBottom: "1px solid", borderColor: "divider" } }}>
+                  <TableCell sortDirection={sortKey === "vendor" ? sortDir : false}>
+                    <TableSortLabel
+                      active={sortKey === "vendor"}
+                      direction={sortKey === "vendor" ? sortDir : "asc"}
+                      onClick={() => toggleSort("vendor")}
+                    >
+                      Vendor
+                    </TableSortLabel>
+                  </TableCell>
+                  <TableCell>W-9</TableCell>
+                  <TableCell sortDirection={sortKey === "payment_count" ? sortDir : false}>
+                    <TableSortLabel
+                      active={sortKey === "payment_count"}
+                      direction={sortKey === "payment_count" ? sortDir : "asc"}
+                      onClick={() => toggleSort("payment_count")}
+                    >
+                      Payments
+                    </TableSortLabel>
+                  </TableCell>
+                  <TableCell align="right" sortDirection={sortKey === "total_paid_cents" ? sortDir : false}>
+                    <TableSortLabel
+                      active={sortKey === "total_paid_cents"}
+                      direction={sortKey === "total_paid_cents" ? sortDir : "asc"}
+                      onClick={() => toggleSort("total_paid_cents")}
+                    >
+                      Total paid
+                    </TableSortLabel>
+                  </TableCell>
+                  <TableCell align="right" sortDirection={sortKey === "anomaly_count" ? sortDir : false}>
+                    <TableSortLabel
+                      active={sortKey === "anomaly_count"}
+                      direction={sortKey === "anomaly_count" ? sortDir : "asc"}
+                      onClick={() => toggleSort("anomaly_count")}
+                    >
+                      Anomalies
+                    </TableSortLabel>
+                  </TableCell>
+                  <TableCell>Last paid</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {sorted.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                      <Typography variant="body2" sx={{ color: "text.secondary", fontStyle: "italic" }}>
+                        No vendors yet.
+                      </Typography>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  sorted.map((v) => (
+                    <TableRow
+                      key={v.vendor}
+                      hover
+                      sx={{ "&:last-child td": { borderBottom: 0 } }}
+                    >
+                      <TableCell>
+                        <Stack
+                          direction="row"
+                          spacing={1}
+                          alignItems="center"
+                          component={Link}
+                          href={`/vendors/${encodeURIComponent(v.vendor)}`}
+                          sx={{
+                            color: "text.primary",
+                            textDecoration: "none",
+                            fontWeight: 600,
+                            "&:hover": { color: "primary.main" },
+                          }}
+                        >
+                          <BusinessIcon sx={{ fontSize: 16, color: "text.secondary" }} />
+                          {v.vendor}
+                        </Stack>
+                      </TableCell>
+                      <TableCell>
+                        <Chip
+                          size="small"
+                          label={v.w9_on_file ? "on file" : "missing"}
+                          color={v.w9_on_file ? "success" : "error"}
+                          variant={v.w9_on_file ? "outlined" : "filled"}
+                          sx={{ height: 22, fontSize: "0.7rem", fontWeight: 600 }}
+                        />
+                      </TableCell>
+                      <TableCell sx={{ fontVariantNumeric: "tabular-nums" }}>
+                        {v.payment_count}
+                      </TableCell>
+                      <TableCell
+                        align="right"
+                        sx={{
+                          fontFamily: "var(--font-geist-mono)",
+                          fontVariantNumeric: "tabular-nums",
+                          fontWeight: 600,
+                        }}
                       >
-                        <Building2 className="h-3.5 w-3.5 text-zinc-500" />
-                        {v.vendor}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3">
-                      {v.w9_on_file ? (
-                        <span className="rounded bg-emerald-600/30 px-1.5 py-0.5 text-[10.5px] font-semibold text-emerald-200 ring-1 ring-emerald-500/40">
-                          on file
-                        </span>
-                      ) : (
-                        <span className="rounded bg-rose-600/30 px-1.5 py-0.5 text-[10.5px] font-semibold text-rose-200 ring-1 ring-rose-500/40">
-                          missing
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-zinc-300 tabular-nums">{v.payment_count}</td>
-                    <td className="px-4 py-3 text-right font-mono text-zinc-100 tabular-nums">
-                      {cents(v.total_paid_cents)}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums">
-                      {v.anomaly_count > 0 ? (
-                        <span className="inline-flex items-center gap-1 rounded bg-rose-600/30 px-1.5 py-0.5 text-[10.5px] font-semibold text-rose-200 ring-1 ring-rose-500/40">
-                          <AlertTriangle className="h-3 w-3" />
-                          {v.anomaly_count}
-                        </span>
-                      ) : (
-                        <span className="text-zinc-500">0</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-[11.5px] text-zinc-500">
-                      {ago(v.last_paid_at)}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </main>
-  );
-}
-
-function SortHead({
-  label,
-  active,
-  dir,
-  onClick,
-  align = "left",
-}: {
-  label: string;
-  active: boolean;
-  dir: "asc" | "desc";
-  onClick: () => void;
-  align?: "left" | "right";
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex items-center gap-1 ${align === "right" ? "justify-end" : ""} ${active ? "text-blue-300" : "text-zinc-500 hover:text-zinc-300"}`}
-    >
-      {label}
-      <ArrowUpDown className={`h-3 w-3 ${active ? (dir === "asc" ? "rotate-180" : "") : "opacity-40"}`} />
-    </button>
+                        {cents(v.total_paid_cents)}
+                      </TableCell>
+                      <TableCell align="right">
+                        {v.anomaly_count > 0 ? (
+                          <Chip
+                            size="small"
+                            color="error"
+                            icon={<WarningAmberIcon sx={{ fontSize: 14 }} />}
+                            label={v.anomaly_count}
+                            sx={{ height: 22, fontSize: "0.7rem", fontWeight: 600 }}
+                          />
+                        ) : (
+                          <Typography variant="caption" sx={{ color: "text.disabled" }}>
+                            0
+                          </Typography>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                          {ago(v.last_paid_at)}
+                        </Typography>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Card>
+      </Box>
+    </Box>
   );
 }

@@ -2,15 +2,40 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, AlertTriangle, Building2 } from "lucide-react";
 import {
-  api,
-  cents,
-  STATUS_STYLES,
-  type VendorProfile,
-} from "../../../../lib/api";
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  List,
+  ListItem,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography,
+} from "@mui/material";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import BusinessIcon from "@mui/icons-material/Business";
+import WarningAmberIcon from "@mui/icons-material/WarningAmber";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import { api, cents, STATUS_STYLES, type InvoiceStatus, type VendorProfile } from "../../../../lib/api";
 
 const POLL_MS = 5000;
+
+const STATUS_COLOR: Record<InvoiceStatus, "default" | "info" | "warning" | "success" | "error"> = {
+  pending: "default",
+  running: "info",
+  awaiting_approval: "warning",
+  approved: "success",
+  rejected: "error",
+  blocked: "error",
+};
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", {
@@ -22,6 +47,43 @@ function formatDate(iso: string): string {
 
 interface Props {
   vendor: string;
+}
+
+function KpiTile({
+  label,
+  value,
+  mono,
+  accent = "text.primary",
+}: {
+  label: string;
+  value: string | number;
+  mono?: boolean;
+  accent?: string;
+}) {
+  return (
+    <Card>
+      <CardContent sx={{ p: 2 }}>
+        <Typography
+          variant="overline"
+          sx={{ color: "text.secondary", fontSize: "0.65rem", letterSpacing: "0.08em", display: "block" }}
+        >
+          {label}
+        </Typography>
+        <Typography
+          variant="h5"
+          sx={{
+            fontWeight: 700,
+            mt: 0.5,
+            color: accent,
+            fontVariantNumeric: "tabular-nums",
+            fontFamily: mono ? "var(--font-geist-mono)" : undefined,
+          }}
+        >
+          {value}
+        </Typography>
+      </CardContent>
+    </Card>
+  );
 }
 
 export default function VendorProfileClient({ vendor }: Props) {
@@ -56,193 +118,256 @@ export default function VendorProfileClient({ vendor }: Props) {
   }, [mounted, vendor]);
 
   if (!mounted) {
-    return <main className="flex h-full items-center justify-center text-zinc-500 text-sm">Loading…</main>;
+    return (
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", flex: 1 }}>
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          Loading…
+        </Typography>
+      </Box>
+    );
   }
 
   return (
-    <main className="flex h-full flex-col overflow-hidden">
-      <header className="border-b border-zinc-800 px-6 py-4">
-        <Link
+    <Box sx={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
+      {/* Header */}
+      <Box
+        sx={{
+          px: { xs: 3, lg: 4 },
+          py: 2,
+          borderBottom: "1px solid",
+          borderColor: "divider",
+          bgcolor: "background.default",
+        }}
+      >
+        <Button
+          component={Link}
           href="/vendors"
-          className="inline-flex items-center gap-1 text-[11px] text-zinc-500 hover:text-zinc-200"
+          size="small"
+          startIcon={<ArrowBackIcon sx={{ fontSize: 14 }} />}
+          sx={{ color: "text.secondary", px: 0, mb: 0.5, textTransform: "none" }}
         >
-          <ArrowLeft className="h-3 w-3" /> All vendors
-        </Link>
-        <div className="mt-1 flex items-center gap-2">
-          <Building2 className="h-4 w-4 text-zinc-500" />
-          <h1 className="text-base font-semibold text-zinc-100">{vendor}</h1>
+          All vendors
+        </Button>
+        <Stack direction="row" alignItems="center" spacing={1.25}>
+          <BusinessIcon sx={{ fontSize: 22, color: "text.secondary" }} />
+          <Typography variant="h6" sx={{ fontSize: "1.1rem", fontWeight: 600 }}>
+            {vendor}
+          </Typography>
           {profile && (
-            profile.w9_on_file ? (
-              <span className="rounded bg-emerald-600/30 px-1.5 py-0.5 text-[10.5px] font-semibold text-emerald-200 ring-1 ring-emerald-500/40">
-                W-9 on file
-              </span>
-            ) : (
-              <span className="rounded bg-rose-600/30 px-1.5 py-0.5 text-[10.5px] font-semibold text-rose-200 ring-1 ring-rose-500/40">
-                W-9 missing
-              </span>
-            )
+            <Chip
+              size="small"
+              color={profile.w9_on_file ? "success" : "error"}
+              variant={profile.w9_on_file ? "outlined" : "filled"}
+              label={profile.w9_on_file ? "W-9 on file" : "W-9 missing"}
+              sx={{ fontWeight: 600 }}
+            />
           )}
-        </div>
-      </header>
+        </Stack>
+      </Box>
 
       {error && (
-        <div className="border-b border-rose-500/40 bg-rose-500/10 px-6 py-2 text-[12px] text-rose-200">
+        <Alert severity="error" sx={{ borderRadius: 0 }}>
           {error}
-        </div>
+        </Alert>
       )}
 
-      <div className="flex-1 overflow-y-auto p-6">
+      <Box sx={{ flex: 1, overflowY: "auto", p: { xs: 2, md: 3 } }}>
         {!profile ? (
-          <p className="text-sm text-zinc-500">Loading…</p>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            Loading…
+          </Typography>
         ) : (
-          <div className="space-y-6">
+          <Stack spacing={4}>
             {/* KPI tiles */}
-            <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <Tile label="Payments" value={profile.payment_count} />
-              <Tile label="Total paid" value={cents(profile.total_paid_cents)} mono />
-              <Tile
+            <Box
+              sx={{
+                display: "grid",
+                gap: 2,
+                gridTemplateColumns: { xs: "repeat(2, 1fr)", md: "repeat(4, 1fr)" },
+              }}
+            >
+              <KpiTile label="Payments" value={profile.payment_count} />
+              <KpiTile label="Total paid" value={cents(profile.total_paid_cents)} mono />
+              <KpiTile
                 label="Average"
                 value={
                   profile.payment_count > 0
                     ? cents(Math.round(profile.total_paid_cents / profile.payment_count))
-                    : "-"
+                    : "—"
                 }
                 mono
               />
-              <Tile
+              <KpiTile
                 label="Anomalies"
                 value={profile.anomaly_count}
-                accent={profile.anomaly_count > 0 ? "text-rose-300" : "text-zinc-100"}
+                accent={profile.anomaly_count > 0 ? "error.main" : "text.primary"}
               />
-            </section>
+            </Box>
 
             {/* Payment history */}
-            <section>
-              <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            <Box>
+              <Typography
+                variant="overline"
+                sx={{ color: "text.secondary", fontSize: "0.72rem", letterSpacing: "0.08em", display: "block", mb: 1.5 }}
+              >
                 Payment history
-              </h2>
-              <div className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/40">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-zinc-800 bg-zinc-900/60 text-left text-[10.5px] uppercase tracking-wider text-zinc-500">
-                      <th className="px-4 py-2">Paid</th>
-                      <th className="px-4 py-2 text-right">Amount</th>
-                      <th className="px-4 py-2">Note</th>
-                      <th className="px-4 py-2">Flag</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-zinc-900">
-                    {profile.payments.length === 0 ? (
-                      <tr>
-                        <td colSpan={4} className="px-4 py-4 text-center italic text-zinc-500">
-                          No payments on file. New vendor.
-                        </td>
-                      </tr>
-                    ) : (
-                      profile.payments.map((p) => (
-                        <tr
-                          key={p.id}
-                          className={
-                            p.was_anomaly
-                              ? "bg-rose-500/5 hover:bg-rose-500/10"
-                              : "hover:bg-zinc-900/60"
-                          }
-                        >
-                          <td className="px-4 py-2.5 font-mono text-[12px] text-zinc-300">
-                            {formatDate(p.paid_at)}
-                          </td>
-                          <td className="px-4 py-2.5 text-right font-mono text-zinc-100 tabular-nums">
-                            {cents(p.amount_cents)}
-                          </td>
-                          <td className="px-4 py-2.5 text-[12.5px] text-zinc-400">
-                            {p.note ?? "-"}
-                          </td>
-                          <td className="px-4 py-2.5">
-                            {p.was_anomaly && (
-                              <span className="inline-flex items-center gap-1 rounded bg-rose-600/30 px-1.5 py-0.5 text-[10.5px] font-semibold text-rose-200 ring-1 ring-rose-500/40">
-                                <AlertTriangle className="h-3 w-3" />
-                                anomaly
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
+              </Typography>
+              <Card sx={{ overflow: "hidden" }}>
+                <TableContainer>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow
+                        sx={{
+                          "& th": {
+                            fontSize: "0.7rem",
+                            letterSpacing: "0.08em",
+                            textTransform: "uppercase",
+                            color: "text.secondary",
+                            borderBottom: "1px solid",
+                            borderColor: "divider",
+                          },
+                        }}
+                      >
+                        <TableCell>Paid</TableCell>
+                        <TableCell align="right">Amount</TableCell>
+                        <TableCell>Note</TableCell>
+                        <TableCell>Flag</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {profile.payments.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={4} align="center" sx={{ py: 3 }}>
+                            <Typography
+                              variant="body2"
+                              sx={{ color: "text.secondary", fontStyle: "italic" }}
+                            >
+                              No payments on file. New vendor.
+                            </Typography>
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        profile.payments.map((p) => (
+                          <TableRow
+                            key={p.id}
+                            hover
+                            sx={{
+                              "&:last-child td": { borderBottom: 0 },
+                              ...(p.was_anomaly && {
+                                bgcolor: "rgba(250,137,107,0.08)",
+                                "&:hover": { bgcolor: "rgba(250,137,107,0.12)" },
+                              }),
+                            }}
+                          >
+                            <TableCell sx={{ fontFamily: "var(--font-geist-mono)" }}>
+                              {formatDate(p.paid_at)}
+                            </TableCell>
+                            <TableCell
+                              align="right"
+                              sx={{
+                                fontFamily: "var(--font-geist-mono)",
+                                fontWeight: 600,
+                                fontVariantNumeric: "tabular-nums",
+                              }}
+                            >
+                              {cents(p.amount_cents)}
+                            </TableCell>
+                            <TableCell sx={{ color: "text.secondary" }}>{p.note ?? "—"}</TableCell>
+                            <TableCell>
+                              {p.was_anomaly && (
+                                <Chip
+                                  size="small"
+                                  color="error"
+                                  icon={<WarningAmberIcon sx={{ fontSize: 14 }} />}
+                                  label="anomaly"
+                                  sx={{ height: 22, fontSize: "0.7rem", fontWeight: 600 }}
+                                />
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </Card>
+            </Box>
 
             {/* Recent invoices */}
-            <section>
-              <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            <Box>
+              <Typography
+                variant="overline"
+                sx={{ color: "text.secondary", fontSize: "0.72rem", letterSpacing: "0.08em", display: "block", mb: 1.5 }}
+              >
                 Recent invoices
-              </h2>
-              <div className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/40">
+              </Typography>
+              <Card>
                 {profile.recent_invoices.length === 0 ? (
-                  <p className="px-4 py-4 text-center italic text-zinc-500">
+                  <Typography
+                    variant="body2"
+                    sx={{ color: "text.secondary", fontStyle: "italic", p: 2.5, textAlign: "center" }}
+                  >
                     No invoices for this vendor yet.
-                  </p>
+                  </Typography>
                 ) : (
-                  <ul className="divide-y divide-zinc-900">
+                  <List disablePadding>
                     {profile.recent_invoices.map((inv) => (
-                      <li
+                      <ListItem
                         key={inv.id}
-                        className="flex items-center gap-3 px-4 py-2.5 hover:bg-zinc-900/60"
+                        sx={{
+                          borderBottom: "1px solid",
+                          borderColor: "divider",
+                          "&:last-child": { borderBottom: 0 },
+                          gap: 1.5,
+                        }}
                       >
-                        <span className="font-mono text-[11.5px] text-zinc-400">
-                          {inv.project_code}
-                        </span>
-                        <span className="font-mono text-zinc-100 tabular-nums">
-                          {cents(inv.amount_cents)}
-                        </span>
-                        <span
-                          className={`rounded px-1.5 py-0.5 text-[10.5px] font-medium ${STATUS_STYLES[inv.status].cls}`}
+                        <Typography
+                          variant="caption"
+                          sx={{ fontFamily: "var(--font-geist-mono)", color: "text.secondary", minWidth: 130 }}
                         >
-                          {STATUS_STYLES[inv.status].label}
-                        </span>
+                          {inv.project_code}
+                        </Typography>
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            fontFamily: "var(--font-geist-mono)",
+                            fontWeight: 600,
+                            fontVariantNumeric: "tabular-nums",
+                          }}
+                        >
+                          {cents(inv.amount_cents)}
+                        </Typography>
+                        <Chip
+                          size="small"
+                          color={STATUS_COLOR[inv.status]}
+                          label={STATUS_STYLES[inv.status].label}
+                          variant={
+                            inv.status === "approved" || inv.status === "awaiting_approval"
+                              ? "filled"
+                              : "outlined"
+                          }
+                          sx={{ height: 22, fontSize: "0.7rem", fontWeight: 600 }}
+                        />
                         {inv.task_id != null && (
-                          <Link
+                          <Button
+                            component={Link}
                             href={`/queue?task=${inv.task_id}`}
-                            className="ml-auto text-[11px] text-blue-300 hover:text-blue-200 underline-offset-2 hover:underline"
+                            size="small"
+                            endIcon={<OpenInNewIcon sx={{ fontSize: 12 }} />}
+                            sx={{ ml: "auto", textTransform: "none" }}
                           >
-                            view task #{inv.task_id} →
-                          </Link>
+                            view task #{inv.task_id}
+                          </Button>
                         )}
-                      </li>
+                      </ListItem>
                     ))}
-                  </ul>
+                  </List>
                 )}
-              </div>
-            </section>
-          </div>
+              </Card>
+            </Box>
+          </Stack>
         )}
-      </div>
-    </main>
-  );
-}
-
-function Tile({
-  label,
-  value,
-  mono,
-  accent = "text-zinc-100",
-}: {
-  label: string;
-  value: string | number;
-  mono?: boolean;
-  accent?: string;
-}) {
-  return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-3">
-      <div className="text-[10.5px] font-semibold uppercase tracking-wider text-zinc-500">
-        {label}
-      </div>
-      <div
-        className={`mt-1 text-xl font-semibold tabular-nums ${accent} ${mono ? "font-mono" : ""}`}
-      >
-        {value}
-      </div>
-    </div>
+      </Box>
+    </Box>
   );
 }
