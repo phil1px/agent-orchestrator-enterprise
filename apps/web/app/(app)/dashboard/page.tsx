@@ -3,16 +3,27 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  CheckCircle2,
-  Clock,
-  Ban,
-  DollarSign,
-  Timer,
-  AlertTriangle,
-  Brain,
-  Activity,
-} from "lucide-react";
-import { api, ACTOR_LABEL, ACTOR_COLOR, cents, type Metrics } from "../../../lib/api";
+  Alert,
+  Avatar,
+  Box,
+  Card,
+  CardContent,
+  Chip,
+  Divider,
+  List,
+  ListItem,
+  Stack,
+  Typography,
+} from "@mui/material";
+import BoltIcon from "@mui/icons-material/Bolt";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
+import WarningAmberIcon from "@mui/icons-material/WarningAmber";
+import ScheduleIcon from "@mui/icons-material/Schedule";
+import PsychologyIcon from "@mui/icons-material/Psychology";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import { api, ACTOR_LABEL, cents, type AgentStats, type Metrics, type RecentActivityRow } from "../../../lib/api";
+import PageHeader from "../../components/PageHeader";
 
 const POLL_MS = 2000;
 
@@ -26,36 +37,178 @@ function ago(iso: string | null): string {
   if (min < 60) return `${min}m ago`;
   const hr = Math.floor(min / 60);
   if (hr < 24) return `${hr}h ago`;
-  const day = Math.floor(hr / 24);
-  return `${day}d ago`;
+  return `${Math.floor(hr / 24)}d ago`;
 }
 
-function Tile({
-  icon: Icon,
+// Modernize-style KPI card: icon in coloured circle at top-right, label, big number, hint.
+function KpiCard({
+  icon,
   label,
   value,
   hint,
-  accent,
+  color,
 }: {
-  icon: typeof CheckCircle2;
+  icon: React.ReactNode;
   label: string;
   value: string | number;
   hint?: string;
-  accent: string;
+  color: "primary" | "success" | "secondary" | "warning" | "info" | "error";
 }) {
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-4">
-      <div className="flex items-center justify-between">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-          {label}
-        </div>
-        <div className={`flex h-7 w-7 items-center justify-center rounded ${accent}`}>
-          <Icon className="h-3.5 w-3.5" />
-        </div>
-      </div>
-      <div className="mt-2 text-2xl font-semibold text-zinc-100 tabular-nums">{value}</div>
-      {hint && <div className="mt-1 text-[11px] text-zinc-500">{hint}</div>}
-    </div>
+    <Card sx={{ height: "100%" }}>
+      <CardContent sx={{ p: 2.5 }}>
+        <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={2}>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography
+              variant="overline"
+              sx={{ color: "text.secondary", fontSize: "0.7rem", letterSpacing: "0.08em" }}
+            >
+              {label}
+            </Typography>
+            <Typography
+              variant="h4"
+              sx={{ fontWeight: 700, mt: 0.5, fontVariantNumeric: "tabular-nums" }}
+            >
+              {value}
+            </Typography>
+            {hint && (
+              <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 0.5 }}>
+                {hint}
+              </Typography>
+            )}
+          </Box>
+          <Avatar
+            variant="rounded"
+            sx={{
+              bgcolor: `${color}.main`,
+              color: `${color}.contrastText`,
+              width: 40,
+              height: 40,
+            }}
+          >
+            {icon}
+          </Avatar>
+        </Stack>
+      </CardContent>
+    </Card>
+  );
+}
+
+function AgentCard({ a }: { a: AgentStats }) {
+  return (
+    <Card sx={{ height: "100%" }}>
+      <CardContent sx={{ p: 2.5 }}>
+        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
+          <Chip label={ACTOR_LABEL[a.actor]} size="small" color="primary" variant="outlined" />
+          <Stack direction="row" alignItems="center" spacing={0.75}>
+            <Box
+              sx={{
+                width: 6,
+                height: 6,
+                borderRadius: "50%",
+                bgcolor: "success.main",
+                animation: "pulse 1.6s ease-in-out infinite",
+                "@keyframes pulse": {
+                  "0%, 100%": { opacity: 1 },
+                  "50%": { opacity: 0.4 },
+                },
+              }}
+            />
+            <Typography variant="caption" sx={{ color: "success.main", fontWeight: 600 }}>
+              online
+            </Typography>
+          </Stack>
+        </Stack>
+        <Stack direction="row" spacing={3}>
+          <Box>
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              Today
+            </Typography>
+            <Typography variant="h5" sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+              {a.count_today}
+            </Typography>
+          </Box>
+          <Box>
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              Lifetime
+            </Typography>
+            <Typography variant="h5" sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+              {a.total_actions}
+            </Typography>
+          </Box>
+        </Stack>
+        <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 1.5 }}>
+          Last active {ago(a.last_active_at)}
+        </Typography>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ActivityRow({ r }: { r: RecentActivityRow }) {
+  const isMemory = r.action === "draft_payment_instruction" || r.action === "commit_edited_payment";
+  return (
+    <ListItem sx={{ px: 2.5, py: 1.5, alignItems: "flex-start", flexDirection: "column", gap: 0.5 }}>
+      <Stack direction="row" alignItems="center" spacing={1} sx={{ width: "100%" }} flexWrap="wrap">
+        <Chip
+          label={ACTOR_LABEL[r.actor]}
+          size="small"
+          color="primary"
+          variant="outlined"
+          sx={{ height: 22, fontSize: "0.7rem" }}
+        />
+        <Typography variant="caption" sx={{ fontFamily: "var(--font-geist-mono)", color: "text.secondary" }}>
+          {r.action}
+        </Typography>
+        {r.vendor && (
+          <Typography variant="caption" sx={{ color: "text.secondary" }} noWrap>
+            · {r.vendor}
+          </Typography>
+        )}
+        {isMemory && (
+          <Chip
+            icon={<PsychologyIcon sx={{ fontSize: 12 }} />}
+            label="memory"
+            size="small"
+            color="secondary"
+            variant="outlined"
+            sx={{ height: 18, fontSize: "0.65rem", "& .MuiChip-label": { px: 0.75 } }}
+          />
+        )}
+        <Typography
+          variant="caption"
+          sx={{ ml: "auto", fontFamily: "var(--font-geist-mono)", color: "text.disabled" }}
+        >
+          {ago(r.timestamp)}
+        </Typography>
+      </Stack>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.primary",
+          width: "100%",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+      >
+        {r.reasoning}
+      </Typography>
+    </ListItem>
+  );
+}
+
+function SectionTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
+      <Typography
+        variant="overline"
+        sx={{ color: "text.secondary", fontSize: "0.72rem", letterSpacing: "0.08em" }}
+      >
+        {children}
+      </Typography>
+      {action}
+    </Stack>
   );
 }
 
@@ -87,180 +240,155 @@ export default function DashboardPage() {
   }, []);
 
   if (!mounted) {
-    return <main className="flex h-full items-center justify-center text-zinc-500 text-sm">Loading dashboard…</main>;
+    return (
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", flex: 1 }}>
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          Loading dashboard…
+        </Typography>
+      </Box>
+    );
   }
 
   return (
-    <main className="flex h-full flex-col overflow-hidden">
-      <header className="border-b border-zinc-800 px-6 py-4">
-        <h1 className="text-base font-semibold text-zinc-100">Dashboard</h1>
-        <p className="text-[11px] text-zinc-500">
-          Live operational metrics - refreshes every {POLL_MS / 1000}s
-        </p>
-      </header>
+    <Box sx={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
+      <PageHeader
+        title="Dashboard"
+        subtitle={`Live operational metrics — refreshes every ${POLL_MS / 1000}s`}
+      />
 
-      <div className="flex-1 overflow-y-auto p-6">
+      <Box sx={{ flex: 1, overflowY: "auto", p: { xs: 2, md: 3 } }}>
         {error && (
-          <div className="mb-4 rounded border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-[12px] text-rose-200">
+          <Alert severity="error" sx={{ mb: 3 }}>
             {error}
-          </div>
+          </Alert>
         )}
 
         {!m ? (
-          <p className="text-sm text-zinc-500">Loading metrics…</p>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            Loading metrics…
+          </Typography>
         ) : (
-          <div className="space-y-6">
+          <Stack spacing={4}>
             {/* KPI tiles */}
-            <section>
-              <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                Today
-              </h2>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-                <Tile
-                  icon={Activity}
+            <Box>
+              <SectionTitle>Today</SectionTitle>
+              <Box
+                sx={{
+                  display: "grid",
+                  gap: 2,
+                  gridTemplateColumns: {
+                    xs: "1fr",
+                    sm: "repeat(2, 1fr)",
+                    md: "repeat(3, 1fr)",
+                    xl: "repeat(5, 1fr)",
+                  },
+                }}
+              >
+                <KpiCard
+                  icon={<BoltIcon />}
                   label="Tasks Today"
                   value={m.tasks_today}
                   hint={`${m.awaiting_approval} awaiting · ${m.blocked_today} blocked`}
-                  accent="bg-blue-600/30 text-blue-200 ring-1 ring-blue-500/40"
+                  color="primary"
                 />
-                <Tile
-                  icon={CheckCircle2}
+                <KpiCard
+                  icon={<CheckCircleIcon />}
                   label="Auto-Approved"
                   value={m.auto_approved_today}
                   hint={
                     m.tasks_today > 0
                       ? `${Math.round((m.auto_approved_today / m.tasks_today) * 100)}% of today`
-                      : "-"
+                      : "—"
                   }
-                  accent="bg-emerald-600/30 text-emerald-200 ring-1 ring-emerald-500/40"
+                  color="success"
                 />
-                <Tile
-                  icon={DollarSign}
+                <KpiCard
+                  icon={<AttachMoneyIcon />}
                   label="$ Processed"
                   value={cents(m.total_processed_cents)}
                   hint="lifetime, approved only"
-                  accent="bg-violet-600/30 text-violet-200 ring-1 ring-violet-500/40"
+                  color="secondary"
                 />
-                <Tile
-                  icon={AlertTriangle}
+                <KpiCard
+                  icon={<WarningAmberIcon />}
                   label="Anomalies Caught"
                   value={m.anomalies_caught_today}
                   hint={`${m.memory_accesses_today} memory lookups`}
-                  accent="bg-amber-500/30 text-amber-200 ring-1 ring-amber-500/40"
+                  color="warning"
                 />
-                <Tile
-                  icon={Timer}
+                <KpiCard
+                  icon={<ScheduleIcon />}
                   label="Hours Saved"
                   value={`${m.hours_saved_estimate}h`}
                   hint="vs manual review"
-                  accent="bg-cyan-600/30 text-cyan-200 ring-1 ring-cyan-500/40"
+                  color="info"
                 />
-              </div>
-            </section>
+              </Box>
+            </Box>
 
             {/* Per-agent stats */}
-            <section>
-              <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                Agents
-              </h2>
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <Box>
+              <SectionTitle>Agents</SectionTitle>
+              <Box
+                sx={{
+                  display: "grid",
+                  gap: 2,
+                  gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" },
+                }}
+              >
                 {m.per_agent.map((a) => (
-                  <div
-                    key={a.actor}
-                    className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-4"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span
-                        className={`rounded px-2 py-0.5 text-[10.5px] font-semibold ${ACTOR_COLOR[a.actor]}`}
-                      >
-                        {ACTOR_LABEL[a.actor]}
-                      </span>
-                      <span className="flex items-center gap-1 text-[10.5px] text-emerald-300">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                        online
-                      </span>
-                    </div>
-                    <div className="mt-3 grid grid-cols-2 gap-2 text-[11.5px]">
-                      <div>
-                        <div className="text-zinc-500">Today</div>
-                        <div className="mt-0.5 text-lg font-semibold text-zinc-100 tabular-nums">
-                          {a.count_today}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-zinc-500">Lifetime</div>
-                        <div className="mt-0.5 text-lg font-semibold text-zinc-100 tabular-nums">
-                          {a.total_actions}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="mt-2 text-[11px] text-zinc-500">
-                      Last active {ago(a.last_active_at)}
-                    </div>
-                  </div>
+                  <AgentCard key={a.actor} a={a} />
                 ))}
-              </div>
-            </section>
+              </Box>
+            </Box>
 
             {/* Recent activity */}
-            <section>
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                  Recent Activity
-                </h2>
-                <Link
-                  href="/audit"
-                  className="text-[11px] text-blue-300 hover:text-blue-200 underline-offset-2 hover:underline"
-                >
-                  View full audit log →
-                </Link>
-              </div>
-              <div className="rounded-lg border border-zinc-800 bg-zinc-900/40">
+            <Box>
+              <SectionTitle
+                action={
+                  <Typography
+                    component={Link}
+                    href="/audit"
+                    variant="caption"
+                    sx={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 0.5,
+                      color: "primary.main",
+                      textDecoration: "none",
+                      "&:hover": { textDecoration: "underline" },
+                    }}
+                  >
+                    View full audit log
+                    <OpenInNewIcon sx={{ fontSize: 12 }} />
+                  </Typography>
+                }
+              >
+                Recent Activity
+              </SectionTitle>
+              <Card>
                 {m.recent_activity.length === 0 ? (
-                  <p className="px-4 py-3 text-xs italic text-zinc-500">No activity yet.</p>
+                  <Typography
+                    variant="body2"
+                    sx={{ color: "text.secondary", fontStyle: "italic", p: 2 }}
+                  >
+                    No activity yet.
+                  </Typography>
                 ) : (
-                  <ul className="divide-y divide-zinc-800">
-                    {m.recent_activity.map((r) => {
-                      const isMemory =
-                        // crude flag - ‘Memory’ pill happens when the audit had a memory_lookup
-                        // but recent_activity doesn’t carry payload, so infer from the action.
-                        r.action === "draft_payment_instruction" ||
-                        r.action === "commit_edited_payment";
-                      return (
-                        <li key={r.id} className="px-4 py-2.5">
-                          <div className="flex items-center gap-2 text-[11px]">
-                            <span
-                              className={`rounded px-1.5 py-0.5 font-semibold ${ACTOR_COLOR[r.actor]}`}
-                            >
-                              {ACTOR_LABEL[r.actor]}
-                            </span>
-                            <span className="font-mono text-zinc-400">{r.action}</span>
-                            {r.vendor && (
-                              <span className="truncate text-zinc-500">· {r.vendor}</span>
-                            )}
-                            {isMemory && (
-                              <span className="inline-flex items-center gap-0.5 rounded bg-fuchsia-600/20 px-1.5 py-0.5 text-[9.5px] text-fuchsia-200 ring-1 ring-fuchsia-500/40">
-                                <Brain className="h-2.5 w-2.5" />
-                                memory
-                              </span>
-                            )}
-                            <span className="ml-auto whitespace-nowrap font-mono text-zinc-600">
-                              {ago(r.timestamp)}
-                            </span>
-                          </div>
-                          <p className="mt-1 line-clamp-1 text-[12px] leading-snug text-zinc-300">
-                            {r.reasoning}
-                          </p>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  <List disablePadding>
+                    {m.recent_activity.map((r, i) => (
+                      <Box key={r.id}>
+                        <ActivityRow r={r} />
+                        {i < m.recent_activity.length - 1 && <Divider />}
+                      </Box>
+                    ))}
+                  </List>
                 )}
-              </div>
-            </section>
-          </div>
+              </Card>
+            </Box>
+          </Stack>
         )}
-      </div>
-    </main>
+      </Box>
+    </Box>
   );
 }
