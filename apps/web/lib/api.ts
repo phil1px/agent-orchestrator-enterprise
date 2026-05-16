@@ -281,13 +281,6 @@ export interface VendorProfile extends VendorRollup {
 
 // ---------- metrics ----------
 
-export interface AgentStats {
-  actor: Actor;
-  count_today: number;
-  total_actions: number;
-  last_active_at: string | null;
-}
-
 export interface RecentActivityRow {
   id: number;
   task_id: number;
@@ -296,6 +289,30 @@ export interface RecentActivityRow {
   action: string;
   reasoning: string;
   timestamp: string;
+}
+
+export interface ActivityDay {
+  date: string; // ISO date (yyyy-mm-dd)
+  auto_approved: number;
+  needs_review: number;
+  blocked: number;
+}
+
+export interface AgentActionMix {
+  actor: Actor;
+  count: number;
+}
+
+export interface ApprovalOutcomes {
+  auto_approved: number;
+  needs_review: number;
+  blocked: number;
+  in_progress: number;
+}
+
+export interface TopVendor {
+  vendor: string;
+  total_cents: number;
 }
 
 export interface Metrics {
@@ -307,8 +324,11 @@ export interface Metrics {
   hours_saved_estimate: number;
   anomalies_caught_today: number;
   memory_accesses_today: number;
-  per_agent: AgentStats[];
   recent_activity: RecentActivityRow[];
+  activity_series: ActivityDay[];
+  agent_action_mix: AgentActionMix[];
+  approval_outcomes: ApprovalOutcomes;
+  top_vendors: TopVendor[];
 }
 
 // ---------- formatting helpers ----------

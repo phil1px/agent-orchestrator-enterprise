@@ -14,6 +14,7 @@
     "@mui/lab": "^7.0.0",
     "@mui/material": "^7.3.11",
     "@mui/material-nextjs": "^7.3.10",
+    "@mui/x-charts": "^7.29.1",
     "@mui/x-data-grid": "^8.28.6",
     "@xyflow/react": "^12.10.2",
     "next": "16.2.6",

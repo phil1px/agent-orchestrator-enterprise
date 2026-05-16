@@ -14,6 +14,7 @@ import {
   ListItem,
   Stack,
   Typography,
+  useTheme,
 } from "@mui/material";
 import BoltIcon from "@mui/icons-material/Bolt";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
@@ -22,12 +23,14 @@ import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import ScheduleIcon from "@mui/icons-material/Schedule";
 import PsychologyIcon from "@mui/icons-material/Psychology";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import { LineChart } from "@mui/x-charts/LineChart";
+import { BarChart } from "@mui/x-charts/BarChart";
+import { PieChart } from "@mui/x-charts/PieChart";
 import {
   api,
   ACTOR_CHIP_COLOR,
   ACTOR_LABEL,
   cents,
-  type AgentStats,
   type Metrics,
   type RecentActivityRow,
 } from "../../../lib/api";
@@ -102,62 +105,6 @@ function KpiCard({
   );
 }
 
-function AgentCard({ a }: { a: AgentStats }) {
-  return (
-    <Card sx={{ height: "100%" }}>
-      <CardContent sx={{ p: 2.5 }}>
-        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
-          <Chip
-            label={ACTOR_LABEL[a.actor]}
-            size="small"
-            color={ACTOR_CHIP_COLOR[a.actor]}
-            variant="outlined"
-          />
-          <Stack direction="row" alignItems="center" spacing={0.75}>
-            <Box
-              sx={{
-                width: 6,
-                height: 6,
-                borderRadius: "50%",
-                bgcolor: "success.main",
-                animation: "pulse 1.6s ease-in-out infinite",
-                "@keyframes pulse": {
-                  "0%, 100%": { opacity: 1 },
-                  "50%": { opacity: 0.4 },
-                },
-              }}
-            />
-            <Typography variant="caption" sx={{ color: "success.main", fontWeight: 600 }}>
-              online
-            </Typography>
-          </Stack>
-        </Stack>
-        <Stack direction="row" spacing={3}>
-          <Box>
-            <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              Today
-            </Typography>
-            <Typography variant="h5" sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
-              {a.count_today}
-            </Typography>
-          </Box>
-          <Box>
-            <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              Lifetime
-            </Typography>
-            <Typography variant="h5" sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
-              {a.total_actions}
-            </Typography>
-          </Box>
-        </Stack>
-        <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 1.5 }}>
-          Last active {ago(a.last_active_at)}
-        </Typography>
-      </CardContent>
-    </Card>
-  );
-}
-
 function ActivityRow({ r }: { r: RecentActivityRow }) {
   const isMemory = r.action === "draft_payment_instruction" || r.action === "commit_edited_payment";
   return (
@@ -208,6 +155,218 @@ function ActivityRow({ r }: { r: RecentActivityRow }) {
         {r.reasoning}
       </Typography>
     </ListItem>
+  );
+}
+
+function ChartCard({
+  title,
+  subtitle,
+  children,
+  height = 280,
+}: {
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+  height?: number;
+}) {
+  return (
+    <Card sx={{ height: "100%" }}>
+      <CardContent sx={{ p: 2.5, pb: 1.5 }}>
+        <Typography variant="body2" sx={{ fontWeight: 700 }}>
+          {title}
+        </Typography>
+        {subtitle && (
+          <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 0.25 }}>
+            {subtitle}
+          </Typography>
+        )}
+        <Box sx={{ mt: 1.5, height, width: "100%" }}>{children}</Box>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ChartsSection({ m }: { m: Metrics }) {
+  const theme = useTheme();
+  const palette = theme.palette;
+
+  const labelFmt = (iso: string) => {
+    const [, mo, d] = iso.split("-");
+    return `${parseInt(mo, 10)}/${parseInt(d, 10)}`;
+  };
+
+  // --- 1. Activity over time (line) ---
+  const xLabels = m.activity_series.map((d) => labelFmt(d.date));
+  const activitySeries = [
+    {
+      data: m.activity_series.map((d) => d.auto_approved),
+      label: "Auto-approved",
+      color: palette.success.main,
+      area: false,
+      showMark: false,
+    },
+    {
+      data: m.activity_series.map((d) => d.needs_review),
+      label: "Needs review",
+      color: palette.warning.main,
+      area: false,
+      showMark: false,
+    },
+    {
+      data: m.activity_series.map((d) => d.blocked),
+      label: "Blocked",
+      color: palette.error.main,
+      area: false,
+      showMark: false,
+    },
+  ];
+
+  // --- 2. Approval outcomes (donut) ---
+  const outcomeData = [
+    {
+      id: "auto_approved",
+      label: "Auto-approved",
+      value: m.approval_outcomes.auto_approved,
+      color: palette.success.main,
+    },
+    {
+      id: "needs_review",
+      label: "Needs review",
+      value: m.approval_outcomes.needs_review,
+      color: palette.warning.main,
+    },
+    {
+      id: "blocked",
+      label: "Blocked",
+      value: m.approval_outcomes.blocked,
+      color: palette.error.main,
+    },
+    {
+      id: "in_progress",
+      label: "In progress",
+      value: m.approval_outcomes.in_progress,
+      color: palette.info.main,
+    },
+  ].filter((d) => d.value > 0);
+
+  // --- 3. Per-agent action mix (vertical bar) ---
+  const agentLabels = m.agent_action_mix.map((a) => ACTOR_LABEL[a.actor] ?? a.actor);
+  const agentColors = m.agent_action_mix.map((a) => {
+    const chipColor = ACTOR_CHIP_COLOR[a.actor];
+    return chipColor === "default"
+      ? palette.grey[600]
+      : (palette[chipColor as Exclude<typeof chipColor, "default">]?.main ?? palette.primary.main);
+  });
+
+  // --- 4. Top vendors (horizontal bar) ---
+  const vendorLabels = m.top_vendors.map((v) => v.vendor);
+  const vendorDollars = m.top_vendors.map((v) => Math.round(v.total_cents / 100));
+
+  return (
+    <Box>
+      <SectionTitle>Trends</SectionTitle>
+      <Box
+        sx={{
+          display: "grid",
+          gap: 2,
+          gridTemplateColumns: { xs: "1fr", lg: "repeat(2, 1fr)" },
+        }}
+      >
+        <ChartCard title="Activity over time" subtitle="Tasks per day, last 14 days">
+          <LineChart
+            xAxis={[{ data: xLabels, scaleType: "point" }]}
+            series={activitySeries}
+            margin={{ top: 10, right: 10, bottom: 30, left: 30 }}
+            slotProps={{ legend: { position: { vertical: "bottom", horizontal: "middle" } } }}
+            grid={{ horizontal: true }}
+          />
+        </ChartCard>
+
+        <ChartCard title="Approval outcomes" subtitle="Lifetime totals across all tasks">
+          {outcomeData.length === 0 ? (
+            <EmptyChart text="No tasks yet" />
+          ) : (
+            <PieChart
+              series={[
+                {
+                  data: outcomeData,
+                  innerRadius: 60,
+                  outerRadius: 100,
+                  paddingAngle: 2,
+                  cornerRadius: 4,
+                  highlightScope: { fade: "global", highlight: "item" },
+                },
+              ]}
+              margin={{ top: 10, right: 10, bottom: 40, left: 10 }}
+              slotProps={{ legend: { position: { vertical: "bottom", horizontal: "middle" } } }}
+            />
+          )}
+        </ChartCard>
+
+        <ChartCard title="Per-agent action mix" subtitle="Lifetime actions per agent">
+          {agentLabels.length === 0 ? (
+            <EmptyChart text="No agent activity yet" />
+          ) : (
+            <BarChart
+              xAxis={[{ data: agentLabels, scaleType: "band" }]}
+              series={[
+                {
+                  data: m.agent_action_mix.map((a) => a.count),
+                  label: "Actions",
+                },
+              ]}
+              colors={agentColors}
+              margin={{ top: 10, right: 10, bottom: 30, left: 40 }}
+              borderRadius={4}
+              slotProps={{ legend: { hidden: true } }}
+              grid={{ horizontal: true }}
+            />
+          )}
+        </ChartCard>
+
+        <ChartCard title="Top vendors by $ processed" subtitle="Lifetime, finance-approved amounts">
+          {vendorLabels.length === 0 ? (
+            <EmptyChart text="No approved payments yet" />
+          ) : (
+            <BarChart
+              layout="horizontal"
+              yAxis={[{ data: vendorLabels, scaleType: "band" }]}
+              xAxis={[{ valueFormatter: (v: number) => `$${v.toLocaleString()}` }]}
+              series={[
+                {
+                  data: vendorDollars,
+                  label: "USD",
+                  color: palette.secondary.main,
+                  valueFormatter: (v: number | null) =>
+                    v == null ? "" : `$${v.toLocaleString()}`,
+                },
+              ]}
+              margin={{ top: 10, right: 20, bottom: 30, left: 180 }}
+              borderRadius={4}
+              slotProps={{ legend: { hidden: true } }}
+              grid={{ vertical: true }}
+            />
+          )}
+        </ChartCard>
+      </Box>
+    </Box>
+  );
+}
+
+function EmptyChart({ text }: { text: string }) {
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        height: "100%",
+        color: "text.secondary",
+        fontStyle: "italic",
+      }}
+    >
+      <Typography variant="caption">{text}</Typography>
+    </Box>
   );
 }
 
@@ -339,21 +498,8 @@ export default function DashboardPage() {
               </Box>
             </Box>
 
-            {/* Per-agent stats */}
-            <Box>
-              <SectionTitle>Agents</SectionTitle>
-              <Box
-                sx={{
-                  display: "grid",
-                  gap: 2,
-                  gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" },
-                }}
-              >
-                {m.per_agent.map((a) => (
-                  <AgentCard key={a.actor} a={a} />
-                ))}
-              </Box>
-            </Box>
+            {/* Charts */}
+            <ChartsSection m={m} />
 
             {/* Recent activity */}
             <Box>

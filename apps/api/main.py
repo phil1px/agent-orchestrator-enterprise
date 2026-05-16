@@ -3,7 +3,7 @@ import asyncio
 import json
 import os
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Optional
 
 from dotenv import load_dotenv
@@ -299,6 +299,10 @@ def _today_utc_start() -> datetime:
     return now.replace(hour=0, minute=0, second=0, microsecond=0)
 
 
+# Number of days surfaced in the dashboard activity chart.
+ACTIVITY_WINDOW_DAYS = 14
+
+
 @app.get("/metrics")
 def metrics():
     """Aggregate KPIs + per-agent stats + recent activity for the dashboard.
@@ -311,7 +315,15 @@ def metrics():
     with Session(engine) as session:
         all_tasks = session.exec(select(Task)).all()
         all_audits = session.exec(select(AuditEntry).order_by(AuditEntry.id.desc())).all()
+        all_approvals = session.exec(select(Approval)).all()
         invoices_by_id = {i.id: i for i in session.exec(select(Invoice)).all()}
+
+    approvals_by_task: dict[int, Approval] = {}
+    for ap in all_approvals:
+        # If multiple approvals exist for a task (re-runs), keep the latest.
+        existing = approvals_by_task.get(ap.task_id)
+        if existing is None or ap.approved_at > existing.approved_at:
+            approvals_by_task[ap.task_id] = ap
 
     tasks_today = sum(1 for t in all_tasks if t.created_at >= today)
     auto_approved_today = sum(
@@ -388,6 +400,61 @@ def metrics():
             }
         )
 
+    # --- Chart datasets ---
+
+    def classify_task(t: Task) -> str:
+        """Bucket a task into one of: auto_approved, needs_review, blocked, in_progress."""
+        if t.status == InvoiceStatus.BLOCKED:
+            return "blocked"
+        if t.status == InvoiceStatus.APPROVED:
+            return "needs_review" if t.id in approvals_by_task else "auto_approved"
+        if t.status == InvoiceStatus.REJECTED:
+            return "needs_review"
+        return "in_progress"
+
+    # 1. Activity over time — last 14 days, by outcome.
+    activity_series: list[dict[str, Any]] = []
+    window_start = today - timedelta(days=ACTIVITY_WINDOW_DAYS - 1)
+    for i in range(ACTIVITY_WINDOW_DAYS):
+        day_start = window_start + timedelta(days=i)
+        day_end = day_start + timedelta(days=1)
+        bucket = {"auto_approved": 0, "needs_review": 0, "blocked": 0}
+        for t in all_tasks:
+            if day_start <= t.created_at < day_end:
+                cat = classify_task(t)
+                if cat in bucket:
+                    bucket[cat] += 1
+        activity_series.append({"date": day_start.date().isoformat(), **bucket})
+
+    # 2. Per-agent action mix — lifetime action counts per agent.
+    agent_action_mix = [
+        {"actor": entry["actor"], "count": entry["total_actions"]}
+        for entry in per_agent
+    ]
+
+    # 3. Approval outcomes — lifetime totals across all tasks.
+    approval_outcomes = {"auto_approved": 0, "needs_review": 0, "blocked": 0, "in_progress": 0}
+    for t in all_tasks:
+        approval_outcomes[classify_task(t)] += 1
+
+    # 4. Top vendors by $ processed — lifetime, finance-committed amounts only.
+    vendor_totals: dict[str, int] = {}
+    for a in all_audits:
+        if a.actor != Actor.FINANCE_AGENT:
+            continue
+        amount = (a.payload or {}).get("amount_cents")
+        if not isinstance(amount, int):
+            continue
+        task = next((t for t in all_tasks if t.id == a.task_id), None)
+        invoice = invoices_by_id.get(task.invoice_id) if task else None
+        if invoice is None:
+            continue
+        vendor_totals[invoice.vendor] = vendor_totals.get(invoice.vendor, 0) + amount
+    top_vendors = [
+        {"vendor": v, "total_cents": c}
+        for v, c in sorted(vendor_totals.items(), key=lambda x: -x[1])[:5]
+    ]
+
     return {
         "tasks_today": tasks_today,
         "auto_approved_today": auto_approved_today,
@@ -397,8 +464,11 @@ def metrics():
         "hours_saved_estimate": hours_saved_estimate,
         "anomalies_caught_today": anomalies_caught_today,
         "memory_accesses_today": memory_accesses_today,
-        "per_agent": per_agent,
         "recent_activity": recent_activity,
+        "activity_series": activity_series,
+        "agent_action_mix": agent_action_mix,
+        "approval_outcomes": approval_outcomes,
+        "top_vendors": top_vendors,
     }
 
 
