@@ -412,7 +412,7 @@ def metrics():
             return "needs_review"
         return "in_progress"
 
-    # 1. Activity over time — last 14 days, by outcome.
+    # 1. Activity over time - last 14 days, by outcome.
     activity_series: list[dict[str, Any]] = []
     window_start = today - timedelta(days=ACTIVITY_WINDOW_DAYS - 1)
     for i in range(ACTIVITY_WINDOW_DAYS):
@@ -426,18 +426,18 @@ def metrics():
                     bucket[cat] += 1
         activity_series.append({"date": day_start.date().isoformat(), **bucket})
 
-    # 2. Per-agent action mix — lifetime action counts per agent.
+    # 2. Per-agent action mix - lifetime action counts per agent.
     agent_action_mix = [
         {"actor": entry["actor"], "count": entry["total_actions"]}
         for entry in per_agent
     ]
 
-    # 3. Approval outcomes — lifetime totals across all tasks.
+    # 3. Approval outcomes - lifetime totals across all tasks.
     approval_outcomes = {"auto_approved": 0, "needs_review": 0, "blocked": 0, "in_progress": 0}
     for t in all_tasks:
         approval_outcomes[classify_task(t)] += 1
 
-    # 4. Top vendors by $ processed — lifetime, finance-committed amounts only.
+    # 4. Top vendors by $ processed - lifetime, finance-committed amounts only.
     vendor_totals: dict[str, int] = {}
     for a in all_audits:
         if a.actor != Actor.FINANCE_AGENT:

@@ -162,7 +162,7 @@ render.yaml    Render Blueprint for one-click backend deploy (Python 3.11, free 
 
 The repo is wired for split free-tier hosting:
 
-- **Backend on Render** — `render.yaml` at the repo root is a Blueprint. Pointing a Render account at the repo provisions the FastAPI service automatically; the only secret you paste is `GROQ_API_KEY`.
-- **Frontend on Vercel** — Next.js auto-detects. Set `NEXT_PUBLIC_API_URL` to your Render URL in Vercel's project env vars.
+- **Backend on Render** - `render.yaml` at the repo root is a Blueprint. Pointing a Render account at the repo provisions the FastAPI service automatically; the only secret you paste is `GROQ_API_KEY`.
+- **Frontend on Vercel** - Next.js auto-detects. Set `NEXT_PUBLIC_API_URL` to your Render URL in Vercel's project env vars.
 
 Local `.env.local` keeps `NEXT_PUBLIC_API_URL=http://localhost:8000` so `npm run dev` still talks to your local backend.

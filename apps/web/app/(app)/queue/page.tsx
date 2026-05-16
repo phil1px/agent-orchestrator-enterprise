@@ -249,7 +249,7 @@ export default function DashboardPage() {
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
       <PageHeader
         title="Queue"
-        subtitle="Live workflow view — agents collaborating on subcontractor invoices"
+        subtitle="Live workflow view - agents collaborating on subcontractor invoices"
         actions={
           <Stack direction="row" spacing={1} alignItems="center">
             <Chip

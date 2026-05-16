@@ -50,7 +50,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       const id = idRef.current;
       setItems((prev) => {
         const next = [...prev, { id, kind, message }];
-        // Cap visible stack — drop oldest if at limit
+        // Cap visible stack - drop oldest if at limit
         return next.length > MAX_VISIBLE ? next.slice(next.length - MAX_VISIBLE) : next;
       });
       window.setTimeout(() => remove(id), AUTO_DISMISS_MS);

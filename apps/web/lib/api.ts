@@ -363,7 +363,7 @@ export const ACTOR_COLOR: Record<Actor, string> = {
   system:           "bg-zinc-700 text-zinc-200",
 };
 
-// MUI Chip color name per actor — used by every chip that labels an actor.
+// MUI Chip color name per actor - used by every chip that labels an actor.
 // Picks visually distinct colors from the theme so the audit log + agent
 // stream + dashboard activity feed don't become a wall of blue.
 export type ActorChipColor =
@@ -376,11 +376,11 @@ export type ActorChipColor =
   | "default";
 
 export const ACTOR_CHIP_COLOR: Record<Actor, ActorChipColor> = {
-  intake_agent:     "info",       // light blue — entry point
-  compliance_agent: "warning",    // amber     — applies rules
-  finance_agent:    "success",    // teal      — moves money
-  orchestrator:     "default",    // grey      — plumbing
-  human:            "primary",    // brand blue — human-in-the-loop
+  intake_agent:     "info",       // light blue - entry point
+  compliance_agent: "warning",    // amber     - applies rules
+  finance_agent:    "success",    // teal      - moves money
+  orchestrator:     "default",    // grey      - plumbing
+  human:            "primary",    // brand blue - human-in-the-loop
   system:           "default",
 };
 

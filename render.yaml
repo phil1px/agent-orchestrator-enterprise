@@ -1,4 +1,4 @@
-# Render Blueprint — point Render at this repo via "New → Blueprint"
+# Render Blueprint - point Render at this repo via "New → Blueprint"
 # and it'll wire up the backend service end-to-end. The two `sync: false`
 # variables are filled in by hand on first deploy:
 #   GROQ_API_KEY      - your gsk_... key from console.groq.com
@@ -23,7 +23,7 @@ services:
         value: llama-3.3-70b-versatile
       - key: DATABASE_URL
         value: sqlite:///./demo.db
-      # Pin Python — Render defaults to 3.13, where SQLModel 0.0.22 and a few
+      # Pin Python - Render defaults to 3.13, where SQLModel 0.0.22 and a few
       # of our other deps still lack pre-built wheels and fail to compile.
       - key: PYTHON_VERSION
         value: "3.11.10"

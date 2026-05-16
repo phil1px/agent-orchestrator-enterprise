@@ -193,7 +193,7 @@ export default function VendorProfileClient({ vendor }: Props) {
                 value={
                   profile.payment_count > 0
                     ? cents(Math.round(profile.total_paid_cents / profile.payment_count))
-                    : "—"
+                    : "-"
                 }
                 mono
               />
@@ -272,7 +272,7 @@ export default function VendorProfileClient({ vendor }: Props) {
                             >
                               {cents(p.amount_cents)}
                             </TableCell>
-                            <TableCell sx={{ color: "text.secondary" }}>{p.note ?? "—"}</TableCell>
+                            <TableCell sx={{ color: "text.secondary" }}>{p.note ?? "-"}</TableCell>
                             <TableCell>
                               {p.was_anomaly && (
                                 <Chip
