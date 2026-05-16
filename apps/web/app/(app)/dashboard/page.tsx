@@ -162,16 +162,18 @@ function ChartCard({
   title,
   subtitle,
   children,
-  height = 280,
+  legend,
+  height = 240,
 }: {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
+  legend?: { label: string; color: string }[];
   height?: number;
 }) {
   return (
     <Card sx={{ height: "100%" }}>
-      <CardContent sx={{ p: 2.5, pb: 1.5 }}>
+      <CardContent sx={{ p: 2.5, pb: 2 }}>
         <Typography variant="body2" sx={{ fontWeight: 700 }}>
           {title}
         </Typography>
@@ -181,6 +183,32 @@ function ChartCard({
           </Typography>
         )}
         <Box sx={{ mt: 1.5, height, width: "100%" }}>{children}</Box>
+        {legend && legend.length > 0 && (
+          <Stack
+            direction="row"
+            spacing={2}
+            flexWrap="wrap"
+            justifyContent="center"
+            sx={{ mt: 1.5, rowGap: 0.5 }}
+          >
+            {legend.map((item) => (
+              <Stack key={item.label} direction="row" spacing={0.75} alignItems="center">
+                <Box
+                  sx={{
+                    width: 10,
+                    height: 10,
+                    borderRadius: 0.5,
+                    bgcolor: item.color,
+                    flexShrink: 0,
+                  }}
+                />
+                <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                  {item.label}
+                </Typography>
+              </Stack>
+            ))}
+          </Stack>
+        )}
       </CardContent>
     </Card>
   );
@@ -272,17 +300,25 @@ function ChartsSection({ m }: { m: Metrics }) {
           gridTemplateColumns: { xs: "1fr", lg: "repeat(2, 1fr)" },
         }}
       >
-        <ChartCard title="Activity over time" subtitle="Tasks per day, last 14 days">
+        <ChartCard
+          title="Activity over time"
+          subtitle="Tasks per day, last 14 days"
+          legend={activitySeries.map((s) => ({ label: s.label, color: s.color }))}
+        >
           <LineChart
             xAxis={[{ data: xLabels, scaleType: "point" }]}
             series={activitySeries}
             margin={{ top: 10, right: 10, bottom: 30, left: 30 }}
-            slotProps={{ legend: { position: { vertical: "bottom", horizontal: "middle" } } }}
+            slotProps={{ legend: { hidden: true } }}
             grid={{ horizontal: true }}
           />
         </ChartCard>
 
-        <ChartCard title="Approval outcomes" subtitle="Lifetime totals across all tasks">
+        <ChartCard
+          title="Approval outcomes"
+          subtitle="Lifetime totals across all tasks"
+          legend={outcomeData.map((o) => ({ label: o.label, color: o.color }))}
+        >
           {outcomeData.length === 0 ? (
             <EmptyChart text="No tasks yet" />
           ) : (
@@ -290,15 +326,15 @@ function ChartsSection({ m }: { m: Metrics }) {
               series={[
                 {
                   data: outcomeData,
-                  innerRadius: 60,
+                  innerRadius: 55,
                   outerRadius: 100,
                   paddingAngle: 2,
                   cornerRadius: 4,
                   highlightScope: { fade: "global", highlight: "item" },
                 },
               ]}
-              margin={{ top: 10, right: 10, bottom: 40, left: 10 }}
-              slotProps={{ legend: { position: { vertical: "bottom", horizontal: "middle" } } }}
+              margin={{ top: 10, right: 10, bottom: 10, left: 10 }}
+              slotProps={{ legend: { hidden: true } }}
             />
           )}
         </ChartCard>
@@ -425,7 +461,7 @@ export default function DashboardPage() {
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
       <PageHeader
         title="Dashboard"
-        subtitle={`Live operational metrics — refreshes every ${POLL_MS / 1000}s`}
+        subtitle={`Live operational metrics - refreshes every ${POLL_MS / 1000}s`}
       />
 
       <Box sx={{ flex: 1, overflowY: "auto", p: { xs: 2, md: 3 } }}>
@@ -470,7 +506,7 @@ export default function DashboardPage() {
                   hint={
                     m.tasks_today > 0
                       ? `${Math.round((m.auto_approved_today / m.tasks_today) * 100)}% of today`
-                      : "—"
+                      : "-"
                   }
                   color="success"
                 />
