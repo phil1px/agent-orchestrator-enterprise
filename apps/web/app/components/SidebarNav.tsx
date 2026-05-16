@@ -55,7 +55,7 @@ export default function SidebarNav() {
         if (!alive) return;
         setAwaitingCount(tasks.filter((t) => t.status === "awaiting_approval").length);
       } catch {
-        /* sidebar is decorative — silent on poll failure */
+        /* sidebar is decorative - silent on poll failure */
       }
     };
     tick();
@@ -81,7 +81,7 @@ export default function SidebarNav() {
           selected={active}
           sx={{ py: 0.85 }}
         >
-          <ListItemIcon sx={{ minWidth: 36, color: active ? "primary.main" : "text.secondary" }}>
+          <ListItemIcon sx={{ minWidth: 36, color: active ? "primary.main" : "text.primary" }}>
             <Icon fontSize="small" />
           </ListItemIcon>
           <ListItemText
@@ -89,8 +89,8 @@ export default function SidebarNav() {
             slotProps={{
               primary: {
                 fontSize: "0.875rem",
-                fontWeight: active ? 600 : 500,
-                color: active ? "primary.light" : "text.primary",
+                fontWeight: active ? 700 : 500,
+                color: active ? "primary.dark" : "text.primary",
               },
             }}
           />

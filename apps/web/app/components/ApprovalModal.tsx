@@ -20,6 +20,7 @@ import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
 import type { Task, ApprovalDecision } from "../../lib/api";
 import { cents } from "../../lib/api";
+import { surfaceTokens } from "../../lib/theme";
 
 interface Props {
   task: Task;
@@ -126,14 +127,17 @@ export default function ApprovalModal({ task, onSubmit, onClose }: Props) {
       slotProps={{
         paper: {
           elevation: 0,
-          sx: {
+          sx: (theme) => ({
             borderRadius: 2,
-            bgcolor: "#0B0B0E",
+            bgcolor: surfaceTokens(theme.palette.mode).modalBg,
             backgroundImage: "none",
             border: "1px solid",
             borderColor: "divider",
-            boxShadow: "0 25px 50px -12px rgba(0,0,0,0.85)",
-          },
+            boxShadow:
+              theme.palette.mode === "dark"
+                ? "0 25px 50px -12px rgba(0,0,0,0.85)"
+                : "0 25px 50px -12px rgba(42,53,71,0.18)",
+          }),
         },
       }}
     >
@@ -171,7 +175,7 @@ export default function ApprovalModal({ task, onSubmit, onClose }: Props) {
                   sx={{
                     border: "1px solid",
                     borderColor: "divider",
-                    bgcolor: "rgba(255,255,255,0.02)",
+                    bgcolor: (theme) => surfaceTokens(theme.palette.mode).nestedPanelSubtle,
                     borderRadius: 1.5,
                     p: 1.25,
                   }}
@@ -193,12 +197,12 @@ export default function ApprovalModal({ task, onSubmit, onClose }: Props) {
           {/* Proposed payment - editable */}
           {proposed.amount_cents !== undefined && (
             <Box>
-              <SectionLabel>Proposed payment (drafted by Finance agent — edit if needed)</SectionLabel>
+              <SectionLabel>Proposed payment (drafted by Finance agent - edit if needed)</SectionLabel>
               <Box
                 sx={{
                   border: "1px solid",
                   borderColor: "divider",
-                  bgcolor: "rgba(255,255,255,0.02)",
+                  bgcolor: (theme) => surfaceTokens(theme.palette.mode).nestedPanelSubtle,
                   borderRadius: 1.5,
                   p: 2,
                 }}
@@ -259,7 +263,7 @@ export default function ApprovalModal({ task, onSubmit, onClose }: Props) {
                 sx={{
                   border: "1px solid",
                   borderColor: "divider",
-                  bgcolor: "rgba(255,255,255,0.02)",
+                  bgcolor: (theme) => surfaceTokens(theme.palette.mode).nestedPanelSubtle,
                   borderRadius: 1.5,
                   p: 1.5,
                 }}
@@ -281,7 +285,7 @@ export default function ApprovalModal({ task, onSubmit, onClose }: Props) {
                   m: 0,
                   border: "1px solid",
                   borderColor: "divider",
-                  bgcolor: "rgba(255,255,255,0.02)",
+                  bgcolor: (theme) => surfaceTokens(theme.palette.mode).nestedPanelSubtle,
                   borderRadius: 1.5,
                   p: 1.5,
                   maxHeight: 180,

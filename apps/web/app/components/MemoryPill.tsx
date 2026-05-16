@@ -30,7 +30,7 @@ export default function MemoryPill({ memory, compact = false }: Props) {
         color="warning"
         variant="outlined"
         icon={<PsychologyIcon sx={{ fontSize: 14 }} />}
-        label="Memory: new vendor — no history"
+        label="Memory: new vendor - no history"
         sx={{ height: 22, fontSize: "0.7rem", fontWeight: 500 }}
       />
     );
@@ -56,7 +56,8 @@ export default function MemoryPill({ memory, compact = false }: Props) {
       sx={{
         border: "1px solid",
         borderColor: "secondary.main",
-        bgcolor: "rgba(73,190,255,0.08)",
+        bgcolor: (theme) =>
+          theme.palette.mode === "dark" ? "rgba(73,190,255,0.08)" : "rgba(73,190,255,0.12)",
         borderRadius: 1.5,
         p: 1.25,
       }}
@@ -66,7 +67,11 @@ export default function MemoryPill({ memory, compact = false }: Props) {
           <PsychologyIcon sx={{ fontSize: 16, color: "secondary.main" }} />
           <Typography
             variant="caption"
-            sx={{ color: "secondary.light", fontWeight: 600 }}
+            sx={{
+              color: (theme) =>
+                theme.palette.mode === "dark" ? "secondary.light" : "secondary.dark",
+              fontWeight: 600,
+            }}
             noWrap
           >
             {label}

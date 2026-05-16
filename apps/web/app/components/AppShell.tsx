@@ -15,7 +15,11 @@ import {
 import Image from "next/image";
 import MenuIcon from "@mui/icons-material/Menu";
 import CircleIcon from "@mui/icons-material/Circle";
+import LightModeIcon from "@mui/icons-material/LightMode";
+import DarkModeIcon from "@mui/icons-material/DarkMode";
+import Tooltip from "@mui/material/Tooltip";
 import SidebarNav from "./SidebarNav";
+import { useThemeMode } from "./ThemeModeProvider";
 import UserMenu from "./UserMenu";
 import { api } from "../../lib/api";
 
@@ -25,14 +29,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [healthy, setHealthy] = useState<boolean | null>(null);
   const upLg = useMediaQuery((t: Theme) => t.breakpoints.up("lg"));
-  // Mount-gate to dodge Dark Reader / Grammarly hydration mismatches —
+  const { resolvedMode, toggle } = useThemeMode();
+  // Mount-gate to dodge Dark Reader / Grammarly hydration mismatches -
   // they inject CSS variables onto MuiPaper before React hydrates.
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // API health badge in the AppBar — same poll as the old sidebar
+  // API health badge in the AppBar - same poll as the old sidebar
   useEffect(() => {
     let alive = true;
     const tick = async () => {
@@ -93,13 +98,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   if (!mounted) {
-    // SSR placeholder — same overall dimensions so layout doesn't shift on mount.
+    // SSR placeholder - same overall dimensions so layout doesn't shift on mount.
     return <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }} aria-hidden />;
   }
 
   return (
     <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "background.default" }}>
-      {/* AppBar — full width, sits above the Drawer */}
+      {/* AppBar - full width, sits above the Drawer */}
       <AppBar position="fixed" sx={{ zIndex: (t) => t.zIndex.drawer + 1 }}>
         <Toolbar sx={{ gap: 1.5, minHeight: 64 }}>
           <IconButton
@@ -112,7 +117,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <MenuIcon />
           </IconButton>
 
-          {/* Brand on the left — same width band as the drawer below */}
+          {/* Brand on the left - same width band as the drawer below */}
           <Box sx={{ width: { lg: DRAWER_WIDTH - 32 }, flexShrink: 0 }}>{brand}</Box>
 
           {/* Spacer pushes status + user menu to the right */}
@@ -136,6 +141,23 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               {healthy === false ? "API offline" : healthy ? "API online" : "Connecting…"}
             </Typography>
           </Stack>
+
+          <Tooltip
+            title={resolvedMode === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          >
+            <IconButton
+              onClick={toggle}
+              color="inherit"
+              aria-label="Toggle color mode"
+              size="small"
+            >
+              {resolvedMode === "dark" ? (
+                <LightModeIcon fontSize="small" />
+              ) : (
+                <DarkModeIcon fontSize="small" />
+              )}
+            </IconButton>
+          </Tooltip>
 
           <UserMenu />
         </Toolbar>
@@ -178,7 +200,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </Box>
 
-      {/* Content area — explicit 100vh so existing pages using h-full / h-screen
+      {/* Content area - explicit 100vh so existing pages using h-full / h-screen
           inherit a real pixel height through the chain. */}
       <Box
         component="main"

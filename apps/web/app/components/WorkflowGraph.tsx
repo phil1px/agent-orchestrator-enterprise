@@ -11,8 +11,10 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import { useMemo } from "react";
+import { useTheme } from "@mui/material/styles";
 import type { WorkflowNode } from "../../lib/api";
 import { NODE_LABEL } from "../../lib/api";
+import { surfaceTokens } from "../../lib/theme";
 
 const NODE_ORDER: WorkflowNode[] = ["intake", "compliance", "human_review", "finance", "done"];
 
@@ -24,12 +26,21 @@ const NODE_BORDER: Record<WorkflowNode, string> = {
   done: "rgba(161, 161, 170, 0.55)",
 };
 
-const NODE_TEXT: Record<WorkflowNode, string> = {
+// Text tones for each node, light + dark variants. Dark mode uses pale brand
+// tints over the zinc node bg; light mode uses darker brand shades on white.
+const NODE_TEXT_DARK: Record<WorkflowNode, string> = {
   intake: "#cffafe",
   compliance: "#ede9fe",
   human_review: "#fef3c7",
   finance: "#d1fae5",
   done: "#f4f4f5",
+};
+const NODE_TEXT_LIGHT: Record<WorkflowNode, string> = {
+  intake: "#0E6FA1",
+  compliance: "#5B3FB8",
+  human_review: "#9A6A0F",
+  finance: "#0E8F77",
+  done: "#3F3F46",
 };
 
 type StepNodeData = {
@@ -39,13 +50,16 @@ type StepNodeData = {
 };
 type StepNode = Node<StepNodeData, "step">;
 
-const handleStyle: React.CSSProperties = {
-  background: "#3f3f46",
-  border: "1px solid #3f3f46",
-};
-
 function StepNodeComponent({ data }: NodeProps<StepNode>) {
+  const theme = useTheme();
+  const tokens = surfaceTokens(theme.palette.mode);
   const isActive = data.state === "active";
+  const text = theme.palette.mode === "dark" ? NODE_TEXT_DARK : NODE_TEXT_LIGHT;
+  const handleStyle: React.CSSProperties = {
+    background: tokens.flowHandle,
+    border: `1px solid ${tokens.flowHandle}`,
+  };
+
   return (
     <div
       style={{
@@ -53,13 +67,15 @@ function StepNodeComponent({ data }: NodeProps<StepNode>) {
         padding: "8px 12px",
         borderRadius: 8,
         border: `1px solid ${NODE_BORDER[data.node]}`,
-        background: "rgba(24, 24, 27, 0.8)",
-        color: NODE_TEXT[data.node],
+        background: tokens.flowNodeBg,
+        color: text[data.node],
         fontSize: 14,
         fontWeight: 500,
         textAlign: "center",
         opacity: data.state === "pending" ? 0.4 : 1,
-        boxShadow: isActive ? "0 0 0 2px rgba(96, 165, 250, 0.7)" : undefined,
+        boxShadow: isActive
+          ? `0 0 0 2px ${theme.palette.mode === "dark" ? "rgba(96, 165, 250, 0.7)" : "rgba(69, 112, 234, 0.7)"}`
+          : undefined,
         backdropFilter: "blur(4px)",
         animation: isActive ? "pulseRing 1.6s ease-out infinite" : undefined,
       }}
@@ -79,6 +95,9 @@ interface Props {
 }
 
 export default function WorkflowGraph({ currentNode, visited }: Props) {
+  const theme = useTheme();
+  const tokens = surfaceTokens(theme.palette.mode);
+
   const { nodes, edges } = useMemo(() => {
     const ns: StepNode[] = NODE_ORDER.map((key, i) => {
       const isActive = currentNode === key;
@@ -105,23 +124,23 @@ export default function WorkflowGraph({ currentNode, visited }: Props) {
         target: to,
         animated: currentNode === to,
         style: {
-          stroke: wasTraversed ? "#60a5fa" : "#3f3f46",
+          stroke: wasTraversed ? tokens.flowEdgeActive : tokens.flowEdge,
           strokeWidth: wasTraversed ? 2 : 1.25,
         },
       };
     });
 
     return { nodes: ns, edges: es };
-  }, [currentNode, visited]);
+  }, [currentNode, visited, tokens.flowEdge, tokens.flowEdgeActive]);
 
   return (
     <div
       style={{
-        height: 176,
+        height: 120,
         width: "100%",
         borderRadius: 8,
-        border: "1px solid #27272a",
-        background: "rgba(24, 24, 27, 0.4)",
+        border: `1px solid ${tokens.flowBorder}`,
+        background: tokens.flowFrame,
       }}
     >
       <ReactFlow
@@ -136,9 +155,9 @@ export default function WorkflowGraph({ currentNode, visited }: Props) {
         fitView
         fitViewOptions={{ padding: 0.2 }}
         proOptions={{ hideAttribution: true }}
-        colorMode="dark"
+        colorMode={theme.palette.mode}
       >
-        <Background gap={20} size={1} color="#27272a" />
+        <Background gap={20} size={1} color={tokens.flowBorder} />
         <Controls showInteractive={false} />
       </ReactFlow>
     </div>

@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Box, Chip, Stack, Typography } from "@mui/material";
 import type { Actor, AuditEntry } from "../../lib/api";
 import { ACTOR_CHIP_COLOR, ACTOR_LABEL, getMemoryLookup } from "../../lib/api";
+import { surfaceTokens } from "../../lib/theme";
 import MemoryPill from "./MemoryPill";
 
 interface Props {
@@ -96,7 +97,7 @@ export default function AgentStream({ audit, liveText, liveActor }: Props) {
                   sx={{
                     border: "1px solid",
                     borderColor: "divider",
-                    bgcolor: "rgba(255,255,255,0.02)",
+                    bgcolor: (theme) => surfaceTokens(theme.palette.mode).nestedPanelSubtle,
                     borderRadius: 1.5,
                     p: 1.25,
                   }}

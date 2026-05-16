@@ -93,7 +93,7 @@ function LoginForm() {
             Sign in
           </Typography>
           <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 2 }}>
-            Use the demo credentials below — no account creation needed.
+            Use the demo credentials below - no account creation needed.
           </Typography>
 
           <Stack component="form" onSubmit={onSubmit} spacing={2}>

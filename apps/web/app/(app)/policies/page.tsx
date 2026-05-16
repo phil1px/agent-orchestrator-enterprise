@@ -18,6 +18,7 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import { api, type Policy } from "../../../lib/api";
+import { surfaceTokens } from "../../../lib/theme";
 import PageHeader from "../../components/PageHeader";
 
 const POLL_MS = 5000;
@@ -109,7 +110,7 @@ function PolicyCard({ p }: { p: Policy }) {
               <Box
                 component="code"
                 sx={{
-                  bgcolor: "rgba(255,255,255,0.04)",
+                  bgcolor: (theme) => surfaceTokens(theme.palette.mode).nestedPanel,
                   border: "1px solid",
                   borderColor: "divider",
                   borderRadius: 0.75,
@@ -237,7 +238,7 @@ export default function PoliciesPage() {
                     &ldquo;Block any invoice from a vendor we haven&rsquo;t paid in the last 18 months&rdquo;
                   </Box>{" "}
                   and have an LLM parse it into a structured trigger the Compliance Agent picks up
-                  automatically — no engineer required.
+                  automatically - no engineer required.
                 </Typography>
               </Box>
             </Stack>

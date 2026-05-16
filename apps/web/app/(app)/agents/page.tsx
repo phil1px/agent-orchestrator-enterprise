@@ -16,7 +16,9 @@ import SmartToyIcon from "@mui/icons-material/SmartToy";
 import MemoryIcon from "@mui/icons-material/Memory";
 import BuildIcon from "@mui/icons-material/Build";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
+import type { Theme } from "@mui/material/styles";
 import { api, ACTOR_CHIP_COLOR, type AgentInfo } from "../../../lib/api";
+import { surfaceTokens } from "../../../lib/theme";
 import PageHeader from "../../components/PageHeader";
 
 const POLL_MS = 5000;
@@ -188,7 +190,7 @@ export default function AgentsPage() {
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
       <PageHeader
         title="Agents"
-        subtitle="Specialist agents collaborating in the workflow — each is a single Python file"
+        subtitle="Specialist agents collaborating in the workflow - each is a single Python file"
       />
 
       {error && (
@@ -237,7 +239,7 @@ export default function AgentsPage() {
                   </Box>{" "}
                   exposing a <Box component="code" sx={codeSx}>run()</Box> function and a{" "}
                   <Box component="code" sx={codeSx}>with_structured_output()</Box> schema. Wire it as a
-                  node in <Box component="code" sx={codeSx}>orchestrator.py</Box> — the audit log,
+                  node in <Box component="code" sx={codeSx}>orchestrator.py</Box> - the audit log,
                   streaming, and approval gate work for free.
                 </Typography>
               </Box>
@@ -250,7 +252,7 @@ export default function AgentsPage() {
 }
 
 const codeSx = {
-  bgcolor: "rgba(255,255,255,0.06)",
+  bgcolor: (theme: Theme) => surfaceTokens(theme.palette.mode).nestedPanel,
   border: "1px solid",
   borderColor: "divider",
   borderRadius: 0.75,
