@@ -16,32 +16,57 @@ import { NODE_LABEL } from "../../lib/api";
 
 const NODE_ORDER: WorkflowNode[] = ["intake", "compliance", "human_review", "finance", "done"];
 
-const COLOR: Record<WorkflowNode, string> = {
-  intake:       "border-cyan-500/60   text-cyan-100",
-  compliance:   "border-violet-500/60 text-violet-100",
-  human_review: "border-amber-500/60  text-amber-100",
-  finance:      "border-emerald-500/60 text-emerald-100",
-  done:         "border-zinc-500/60   text-zinc-100",
+const NODE_BORDER: Record<WorkflowNode, string> = {
+  intake: "rgba(73, 190, 255, 0.55)",
+  compliance: "rgba(159, 122, 234, 0.55)",
+  human_review: "rgba(255, 174, 31, 0.55)",
+  finance: "rgba(19, 222, 185, 0.55)",
+  done: "rgba(161, 161, 170, 0.55)",
+};
+
+const NODE_TEXT: Record<WorkflowNode, string> = {
+  intake: "#cffafe",
+  compliance: "#ede9fe",
+  human_review: "#fef3c7",
+  finance: "#d1fae5",
+  done: "#f4f4f5",
 };
 
 type StepNodeData = {
   label: string;
   state: "active" | "visited" | "pending";
-  color: string;
+  node: WorkflowNode;
 };
 type StepNode = Node<StepNodeData, "step">;
 
+const handleStyle: React.CSSProperties = {
+  background: "#3f3f46",
+  border: "1px solid #3f3f46",
+};
+
 function StepNodeComponent({ data }: NodeProps<StepNode>) {
-  const dim = data.state === "pending" ? "opacity-40" : "";
-  const active = data.state === "active" ? "node-active ring-2 ring-blue-400/70" : "";
+  const isActive = data.state === "active";
   return (
     <div
-      className={`rounded-lg border ${data.color} ${dim} ${active} bg-zinc-900/80 px-3 py-2 text-sm font-medium text-center backdrop-blur`}
-      style={{ width: 130 }}
+      style={{
+        width: 130,
+        padding: "8px 12px",
+        borderRadius: 8,
+        border: `1px solid ${NODE_BORDER[data.node]}`,
+        background: "rgba(24, 24, 27, 0.8)",
+        color: NODE_TEXT[data.node],
+        fontSize: 14,
+        fontWeight: 500,
+        textAlign: "center",
+        opacity: data.state === "pending" ? 0.4 : 1,
+        boxShadow: isActive ? "0 0 0 2px rgba(96, 165, 250, 0.7)" : undefined,
+        backdropFilter: "blur(4px)",
+        animation: isActive ? "pulseRing 1.6s ease-out infinite" : undefined,
+      }}
     >
-      <Handle type="target" position={Position.Left} className="!bg-zinc-700 !border-zinc-700" />
+      <Handle type="target" position={Position.Left} style={handleStyle} />
       {data.label}
-      <Handle type="source" position={Position.Right} className="!bg-zinc-700 !border-zinc-700" />
+      <Handle type="source" position={Position.Right} style={handleStyle} />
     </div>
   );
 }
@@ -67,7 +92,7 @@ export default function WorkflowGraph({ currentNode, visited }: Props) {
         id: key,
         type: "step",
         position: { x: i * 170, y: 30 },
-        data: { label: NODE_LABEL[key], state, color: COLOR[key] },
+        data: { label: NODE_LABEL[key], state, node: key },
       };
     });
 
@@ -90,7 +115,15 @@ export default function WorkflowGraph({ currentNode, visited }: Props) {
   }, [currentNode, visited]);
 
   return (
-    <div className="h-44 w-full rounded-lg border border-zinc-800 bg-zinc-900/40">
+    <div
+      style={{
+        height: 176,
+        width: "100%",
+        borderRadius: 8,
+        border: "1px solid #27272a",
+        background: "rgba(24, 24, 27, 0.4)",
+      }}
+    >
       <ReactFlow
         nodes={nodes}
         edges={edges}
