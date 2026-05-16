@@ -22,7 +22,15 @@ import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import ScheduleIcon from "@mui/icons-material/Schedule";
 import PsychologyIcon from "@mui/icons-material/Psychology";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
-import { api, ACTOR_LABEL, cents, type AgentStats, type Metrics, type RecentActivityRow } from "../../../lib/api";
+import {
+  api,
+  ACTOR_CHIP_COLOR,
+  ACTOR_LABEL,
+  cents,
+  type AgentStats,
+  type Metrics,
+  type RecentActivityRow,
+} from "../../../lib/api";
 import PageHeader from "../../components/PageHeader";
 
 const POLL_MS = 2000;
@@ -99,7 +107,12 @@ function AgentCard({ a }: { a: AgentStats }) {
     <Card sx={{ height: "100%" }}>
       <CardContent sx={{ p: 2.5 }}>
         <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
-          <Chip label={ACTOR_LABEL[a.actor]} size="small" color="primary" variant="outlined" />
+          <Chip
+            label={ACTOR_LABEL[a.actor]}
+            size="small"
+            color={ACTOR_CHIP_COLOR[a.actor]}
+            variant="outlined"
+          />
           <Stack direction="row" alignItems="center" spacing={0.75}>
             <Box
               sx={{
@@ -153,7 +166,7 @@ function ActivityRow({ r }: { r: RecentActivityRow }) {
         <Chip
           label={ACTOR_LABEL[r.actor]}
           size="small"
-          color="primary"
+          color={ACTOR_CHIP_COLOR[r.actor]}
           variant="outlined"
           sx={{ height: 22, fontSize: "0.7rem" }}
         />

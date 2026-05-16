@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Box, Chip, Stack, Typography } from "@mui/material";
 import type { Actor, AuditEntry } from "../../lib/api";
-import { ACTOR_LABEL, getMemoryLookup } from "../../lib/api";
+import { ACTOR_CHIP_COLOR, ACTOR_LABEL, getMemoryLookup } from "../../lib/api";
 import MemoryPill from "./MemoryPill";
 
 interface Props {
@@ -104,7 +104,7 @@ export default function AgentStream({ audit, liveText, liveActor }: Props) {
                   <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.75 }}>
                     <Chip
                       size="small"
-                      color="primary"
+                      color={ACTOR_CHIP_COLOR[a.actor]}
                       variant="outlined"
                       label={ACTOR_LABEL[a.actor]}
                       sx={{ height: 18, fontSize: "0.65rem", "& .MuiChip-label": { px: 0.75 } }}
@@ -143,7 +143,7 @@ export default function AgentStream({ audit, liveText, liveActor }: Props) {
                 <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.75 }}>
                   <Chip
                     size="small"
-                    color="primary"
+                    color={ACTOR_CHIP_COLOR[liveActor]}
                     variant="outlined"
                     label={ACTOR_LABEL[liveActor]}
                     sx={{ height: 18, fontSize: "0.65rem", "& .MuiChip-label": { px: 0.75 } }}

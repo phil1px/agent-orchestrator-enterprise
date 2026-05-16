@@ -53,34 +53,38 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   const drawerContent = (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      {/* Brand */}
-      <Toolbar sx={{ px: 2, gap: 1.25, minHeight: 64 }}>
-        <Box
-          sx={{
-            width: 32,
-            height: 32,
-            borderRadius: 1.25,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            bgcolor: "primary.main",
-            color: "primary.contrastText",
-          }}
-        >
-          <HubIcon fontSize="small" />
-        </Box>
-        <Box sx={{ minWidth: 0 }}>
-          <Typography variant="body2" fontWeight={700} sx={{ lineHeight: 1.2 }}>
-            AgentOrch
-          </Typography>
-          <Typography variant="caption" sx={{ color: "text.secondary" }} noWrap>
-            Meridian Structural
-          </Typography>
-        </Box>
-      </Toolbar>
+      {/* Spacer that mirrors the AppBar height so nav items start below it */}
+      <Toolbar sx={{ minHeight: 64 }} />
       <Box sx={{ borderBottom: "1px solid", borderColor: "divider" }} />
       <SidebarNav />
     </Box>
+  );
+
+  const brand = (
+    <Stack direction="row" alignItems="center" spacing={1.25} sx={{ minWidth: 0 }}>
+      <Box
+        sx={{
+          width: 32,
+          height: 32,
+          borderRadius: 1.25,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          bgcolor: "primary.main",
+          color: "primary.contrastText",
+        }}
+      >
+        <HubIcon fontSize="small" />
+      </Box>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="body2" fontWeight={700} sx={{ lineHeight: 1.2, color: "text.primary" }}>
+          AgentOrch
+        </Typography>
+        <Typography variant="caption" sx={{ color: "text.secondary" }} noWrap>
+          Meridian Structural
+        </Typography>
+      </Box>
+    </Stack>
   );
 
   if (!mounted) {
@@ -90,11 +94,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "background.default" }}>
-      {/* AppBar — sits above the Drawer */}
-      <AppBar
-        position="fixed"
-        sx={{ zIndex: (t) => t.zIndex.drawer + 1, ml: { lg: `${DRAWER_WIDTH}px` } }}
-      >
+      {/* AppBar — full width, sits above the Drawer */}
+      <AppBar position="fixed" sx={{ zIndex: (t) => t.zIndex.drawer + 1 }}>
         <Toolbar sx={{ gap: 1.5, minHeight: 64 }}>
           <IconButton
             edge="start"
@@ -106,7 +107,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <MenuIcon />
           </IconButton>
 
-          {/* Spacer pushes user menu to the right */}
+          {/* Brand on the left — same width band as the drawer below */}
+          <Box sx={{ width: { lg: DRAWER_WIDTH - 32 }, flexShrink: 0 }}>{brand}</Box>
+
+          {/* Spacer pushes status + user menu to the right */}
           <Box sx={{ flex: 1 }} />
 
           <Stack

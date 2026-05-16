@@ -11,7 +11,7 @@ import {
 } from "@mui/material";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import type { AuditEntry } from "../../lib/api";
-import { ACTOR_LABEL, getMemoryLookup } from "../../lib/api";
+import { ACTOR_CHIP_COLOR, ACTOR_LABEL, getMemoryLookup } from "../../lib/api";
 import MemoryPill from "./MemoryPill";
 
 interface Props {
@@ -115,7 +115,7 @@ export default function AuditLog({ audit }: Props) {
                     <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap">
                       <Chip
                         size="small"
-                        color="primary"
+                        color={ACTOR_CHIP_COLOR[a.actor]}
                         variant="outlined"
                         label={ACTOR_LABEL[a.actor]}
                         sx={{
