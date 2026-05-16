@@ -12,8 +12,8 @@ import {
   IconButton,
   type Theme,
 } from "@mui/material";
+import Image from "next/image";
 import MenuIcon from "@mui/icons-material/Menu";
-import HubIcon from "@mui/icons-material/Hub";
 import CircleIcon from "@mui/icons-material/Circle";
 import SidebarNav from "./SidebarNav";
 import UserMenu from "./UserMenu";
@@ -64,17 +64,22 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <Stack direction="row" alignItems="center" spacing={1.25} sx={{ minWidth: 0 }}>
       <Box
         sx={{
-          width: 32,
-          height: 32,
+          position: "relative",
+          width: 36,
+          height: 36,
           borderRadius: 1.25,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          bgcolor: "primary.main",
-          color: "primary.contrastText",
+          overflow: "hidden",
+          flexShrink: 0,
         }}
       >
-        <HubIcon fontSize="small" />
+        <Image
+          src="/agent.png"
+          alt="AgentOrch"
+          fill
+          sizes="36px"
+          style={{ objectFit: "contain" }}
+          priority
+        />
       </Box>
       <Box sx={{ minWidth: 0 }}>
         <Typography variant="body2" fontWeight={700} sx={{ lineHeight: 1.2, color: "text.primary" }}>
