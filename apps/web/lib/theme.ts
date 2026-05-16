@@ -86,6 +86,31 @@ export const theme = createTheme({
           backgroundColor: "#09090B",
           color: "#FAFAFA",
         },
+        // Thin, dark-theme-friendly scrollbars everywhere. WebKit pseudo-elements
+        // for Chromium/Safari; scrollbar-width/-color for Firefox.
+        "*": {
+          scrollbarWidth: "thin",
+          scrollbarColor: "rgba(161,161,170,0.35) transparent",
+        },
+        "*::-webkit-scrollbar": {
+          width: 8,
+          height: 8,
+        },
+        "*::-webkit-scrollbar-track": {
+          background: "transparent",
+        },
+        "*::-webkit-scrollbar-thumb": {
+          backgroundColor: "rgba(161,161,170,0.28)",
+          borderRadius: 8,
+          border: "2px solid transparent",
+          backgroundClip: "padding-box",
+        },
+        "*::-webkit-scrollbar-thumb:hover": {
+          backgroundColor: "rgba(161,161,170,0.55)",
+        },
+        "*::-webkit-scrollbar-corner": {
+          background: "transparent",
+        },
       },
     },
     MuiAppBar: {
